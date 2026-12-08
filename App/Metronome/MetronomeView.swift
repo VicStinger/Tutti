@@ -209,7 +209,8 @@ struct BeatRow: View {
         GeometryReader { geometry in
             let gap: CGFloat = 8
             let total = CGFloat(meter.beats.reduce(0, +))
-            let unit = max(0, geometry.size.width - gap * CGFloat(meter.beatCount - 1)) / total
+            let gaps: CGFloat = gap * CGFloat(meter.beatCount - 1)
+            let unit: CGFloat = max(0, geometry.size.width - gaps) / total
             HStack(alignment: .bottom, spacing: gap) {
                 // Bars are as wide as the beat is long, so 2+2+3 looks like 2+2+3.
                 ForEach(0..<meter.beatCount, id: \.self) { index in

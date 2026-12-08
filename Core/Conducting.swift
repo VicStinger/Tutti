@@ -64,9 +64,11 @@ public struct ConductingPattern: Sendable {
                     StagePoint(-0.30, -0.26), StagePoint(0.14, -0.08)]
         default:
             // Not used by the built-in meters: zig-zag that still starts with a downbeat.
-            points = (0..<beats).map { i in
-                i == 0 ? StagePoint(0.5, 0.84)
-                    : StagePoint(i % 2 == 1 ? 0.22 : 0.78, 0.74 - 0.28 * Double(i) / Double(beats))
+            points = [StagePoint(0.5, 0.84)]
+            for i in 1..<beats {
+                let x: Double = i % 2 == 1 ? 0.22 : 0.78
+                let rise: Double = 0.28 * Double(i) / Double(beats)
+                points.append(StagePoint(x, 0.74 - rise))
             }
             out = Array(repeating: StagePoint(0, -0.24), count: beats)
             into = Array(repeating: StagePoint(0, -0.24), count: beats)

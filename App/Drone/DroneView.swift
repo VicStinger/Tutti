@@ -40,7 +40,7 @@ struct DroneView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 14) {
-                        circleOfFifths(side: min(geometry.size.width - 24, max(270, geometry.size.height - 300), 560))
+                        circleOfFifths(side: portraitSide(in: geometry.size))
                         controls
                     }
                     .padding(.horizontal, 16)
@@ -56,6 +56,12 @@ struct DroneView: View {
         .onChange(of: app.settings.droneOctave) { _, _ in app.drone.refresh() }
     }
 
+    private func portraitSide(in size: CGSize) -> CGFloat {
+        let roomAboveControls: CGFloat = max(270, size.height - 300)
+        let widest: CGFloat = min(size.width - 24, 560)
+        return min(widest, roomAboveControls)
+    }
+
     private func circleOfFifths(side: CGFloat) -> some View {
         let settings = app.settings
         let root = app.drone.rootMidi
@@ -65,8 +71,8 @@ struct DroneView: View {
         let sounding = chord.frequencies(rootMidi: root, temperament: settings.droneTemperament, a4: settings.a4)
         let pure = chord.frequencies(rootMidi: root, temperament: .just, a4: settings.a4)
         let drift = zip(sounding, pure).map { $0 - $1 }
-        let button = max(40, min(54, side * 0.14))
-        let radius = side / 2 - button / 2 - 2
+        let button: CGFloat = max(40, min(54, side * 0.14))
+        let radius: CGFloat = side / 2 - button / 2 - 2
         let beatless = chord != .unison && settings.droneTemperament == .just
 
         return ZStack {

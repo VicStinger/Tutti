@@ -11,8 +11,9 @@ final class MeterTests: XCTestCase {
             case .dottedQuarter: quartersPerUnit = 1.5
             case .half: quartersPerUnit = 2
             }
-            XCTAssertEqual(meter.beats.reduce(0, +) * quartersPerUnit,
-                           Double(meter.top) * 4 / Double(meter.bottom), accuracy: 1e-9, meter.id)
+            let units: Double = meter.beats.reduce(0, +)
+            let quarters: Double = Double(meter.top) * 4 / Double(meter.bottom)
+            XCTAssertEqual(units * quartersPerUnit, quarters, accuracy: 1e-9, meter.id)
             XCTAssertEqual(meter.defaultAccents.count, meter.beatCount)
         }
         XCTAssertEqual(Set(Meter.all.map(\.id)).count, Meter.all.count)

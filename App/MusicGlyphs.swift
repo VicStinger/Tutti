@@ -201,12 +201,18 @@ struct NoteGroupIcon: View {
                 tuplet = divisions == 3
             }
 
-            let headWidth = min(size.width / CGFloat(count) * 0.74, size.height * 0.3)
-            let headHeight = headWidth * 0.74
-            let step = count > 1 ? min((size.width - headWidth - 2) / CGFloat(count - 1), headWidth * 2.3) : 0
-            let start = (size.width - step * CGFloat(count - 1) - headWidth) / 2
-            let stemTop = tuplet ? size.height * 0.34 : size.height * 0.1
-            let headY = size.height - headHeight - 1
+            let slot: CGFloat = size.width / CGFloat(count)
+            let headWidth: CGFloat = min(slot * 0.74, size.height * 0.3)
+            let headHeight: CGFloat = headWidth * 0.74
+            var step: CGFloat = 0
+            if count > 1 {
+                let spread: CGFloat = (size.width - headWidth - 2) / CGFloat(count - 1)
+                step = min(spread, headWidth * 2.3)
+            }
+            let used: CGFloat = step * CGFloat(count - 1) + headWidth
+            let start: CGFloat = (size.width - used) / 2
+            let stemTop: CGFloat = size.height * (tuplet ? 0.34 : 0.1)
+            let headY: CGFloat = size.height - headHeight - 1
 
             var stems: [CGFloat] = []
             for index in 0..<count {

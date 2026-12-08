@@ -5,7 +5,7 @@ struct TempoRuler: View {
     let bpm: Double
     let onChange: (Double) -> Void
 
-    @State var dragStart: Double?
+    @State var dragStart: Double? = nil
 
     private static let spacing = 7.0
 

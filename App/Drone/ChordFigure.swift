@@ -24,8 +24,11 @@ struct ChordFigure: View {
         let centreX = Double(size.width) / 2
         let centreY = Double(size.height) / 2
         let side = Double(min(size.width, size.height))
-        let swell = playing && lobes.count == 1 ? 0.85 + 0.15 * sin(time * 2.4) : 1
-        let depth = side * (playing ? 0.085 : 0.045) * swell
+        // A single note has no beating to show, so it breathes instead.
+        let breathing = playing && lobes.count == 1
+        let swell: Double = breathing ? 0.85 + 0.15 * sin(time * 2.4) : 1
+        let reach: Double = playing ? 0.085 : 0.045
+        let depth: Double = side * reach * swell
         let phases: [Double] = lobes.indices.map { index -> Double in
             guard playing, drift.indices.contains(index) else { return 0 }
             return 2 * Double.pi * (drift[index] * time).truncatingRemainder(dividingBy: 1)

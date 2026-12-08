@@ -9,9 +9,7 @@ struct TunerView: View {
         GeometryReader { geometry in
             let wide = geometry.size.width > geometry.size.height
             let layout = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 10))
-            let side = wide
-                ? min(geometry.size.height - 16, geometry.size.width * 0.55)
-                : min(geometry.size.width - 20, geometry.size.height * 0.62, 600)
+            let side: CGFloat = discSide(in: geometry.size)
             layout {
                 disc(side: max(200, side))
                 VStack(spacing: 10) {
@@ -29,6 +27,14 @@ struct TunerView: View {
         .onChange(of: app.settings.a4) { _, _ in
             app.tuner.calibrationChanged()
         }
+    }
+
+    private func discSide(in size: CGSize) -> CGFloat {
+        if size.width > size.height {
+            return min(size.height - 16, size.width * 0.55)
+        }
+        let tallest: CGFloat = min(size.height * 0.62, 600)
+        return min(size.width - 20, tallest)
     }
 
     private func disc(side: CGFloat) -> some View {
