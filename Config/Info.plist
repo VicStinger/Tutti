@@ -7,5 +7,11 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<!-- Velvet from the first frame, instead of a black flash. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 </dict>
 </plist>

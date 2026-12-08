@@ -71,7 +71,8 @@ final class MetronomeModel {
 
     private func follow() {
         let position = currentPosition()
-        guard position.running, position.serial >= 0, position.serial != lastSerial else { return }
+        // Only ever forwards: timing jitter at a beat line must not buzz twice.
+        guard position.running, position.serial >= 0, position.serial > lastSerial else { return }
         lastSerial = position.serial
         beat = position.beat
         beatsPlayed += 1
