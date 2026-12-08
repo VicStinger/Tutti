@@ -1,0 +1,186 @@
+name: Build IPA
+
+# Tests the tuner and metronome logic, builds Tutti.ipa and attaches it to a
+# release, then runs the app in a simulator and takes screenshots.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md"]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner image
+        type: choice
+        default: macos-latest
+        options: [macos-latest, macos-15, macos-15-intel]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Test and build IPA
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers -productVersion
+          xcodebuild -version
+          swift --version
+
+      - name: Test the tuner and metronome logic
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log
+
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project Tutti.xcodeproj -scheme Tutti -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
+
+      - name: Package the IPA
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Tutti.app Payload/
+          # Ad-hoc signature only. Sideloadly, AltStore or SideStore re-sign it on install.
+          codesign --force --sign - --timestamp=none Payload/Tutti.app
+          zip -qry Tutti.ipa Payload
+
+      - name: Check what went into the IPA
+        run: |
+          set -euo pipefail
+          app=Payload/Tutti.app
+          read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
+          for file in Tutti bravura.otf Bravura-LICENSE.txt Assets.car Info.plist; do
+            test -s "$app/$file" || { echo "::error::$file is missing from the app bundle"; exit 1; }
+          done
+          codesign --verify --strict "$app"
+          unzip -tq Tutti.ipa
+          summary="bundle=$(read_key CFBundleIdentifier) version=$(read_key CFBundleShortVersionString)"
+          summary="$summary minimumOS=$(read_key MinimumOSVersion) arch=$(lipo -archs "$app/Tutti")"
+          summary="$summary background=$(read_key UIBackgroundModes:0) bytes=$(stat -f %z Tutti.ipa)"
+          read_key NSMicrophoneUsageDescription > /dev/null
+          echo "::notice title=IPA::$summary sha256=$(shasum -a 256 Tutti.ipa | cut -d' ' -f1)"
+
+      - name: Explain what failed
+        if: failure()
+        run: python3 .github/scripts/annotate_errors.py test.log build.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tutti-ipa
+          path: Tutti.ipa
+          if-no-files-found: error
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Payload/Tutti.app/Info.plist)
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" Tutti.ipa --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true
+          else
+            gh release create "$tag" Tutti.ipa --target "$GITHUB_SHA" --title "Tutti $version" \
+              --notes "Unsigned IPA for iPhone and iPad, iOS 17 or later. Install it with Sideloadly, AltStore or SideStore. See the README for the steps."
+          fi
+
+  screenshots:
+    name: Run in a simulator
+    needs: ipa
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Boot an iPhone simulator
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available --json | python3 .github/scripts/pick_simulator.py)
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged \
+            --batteryLevel 100 --cellularBars 4 --wifiBars 3
+
+      - name: Build and install the Debug app
+        run: |
+          set -o pipefail
+          xcodebuild -project Tutti.xcodeproj -scheme Tutti -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee simbuild.log
+          xcrun simctl install "$UDID" simbuild/Build/Products/Debug-iphonesimulator/Tutti.app
+          xcrun simctl privacy "$UDID" grant microphone com.vicstinger.tutti
+
+      - name: Photograph each screen
+        run: |
+          set -euo pipefail
+          mkdir shots
+          # The first launch on a fresh simulator is slow, so warm it up.
+          xcrun simctl launch "$UDID" com.vicstinger.tutti -demo intune
+          sleep 20
+          for demo in intune flat drone metronome mixed; do
+            xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo "$demo"
+            sleep 9
+            xcrun simctl io "$UDID" screenshot "shots/$demo.png"
+            sips --resampleWidth 590 "shots/$demo.png" > /dev/null
+          done
+
+      - name: Run the real audio code
+        run: |
+          set -euo pipefail
+          xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo live
+          sleep 20
+          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
+            --predicate 'eventMessage CONTAINS "TUTTI-SMOKE"' | grep TUTTI-SMOKE > shots/audio.txt || true
+          running=$(xcrun simctl spawn "$UDID" launchctl list)
+          if grep -q com.vicstinger.tutti <<< "$running"; then
+            echo "app still running after the audio test: yes" >> shots/audio.txt
+          else
+            echo "app still running after the audio test: NO" >> shots/audio.txt
+          fi
+          sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' shots/audio.txt |
+            python3 .github/scripts/annotate_errors.py --notice "Audio in the simulator"
+
+      - name: Collect crash reports
+        if: always()
+        run: python3 .github/scripts/annotate_errors.py --crashes Tutti
+
+      - name: Explain what failed
+        if: failure()
+        run: python3 .github/scripts/annotate_errors.py simbuild.log
+
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('shots/*.png') != ''
+        with:
+          name: screenshots
+          path: shots
+
+      - name: Save screenshots to the screenshots branch
+        if: always() && hashFiles('shots/*.png') != ''
+        run: |
+          set -euo pipefail
+          mv shots "$RUNNER_TEMP/shots"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan screenshots
+          git rm -rq --cached .
+          cp "$RUNNER_TEMP"/shots/* .
+          git add -f -- *.png
+          if [ -f audio.txt ]; then git add -f audio.txt; fi
+          git commit -qm "Screenshots from ${GITHUB_SHA::7}"
+          git push -qf origin screenshots
