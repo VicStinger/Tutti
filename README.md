@@ -60,3 +60,5 @@ Pitch is worked out on your device. Nothing is recorded, and the app has no netw
 ## Credits
 
 Music symbols are set in [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License ([copy](App/Fonts/Bravura-LICENSE.txt)).
+
+# Vibecoded
