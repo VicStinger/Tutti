@@ -9,8 +9,8 @@ struct MeterSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Meter.Kind.allCases, id: \.self) { kind in
                     Text(kind.rawValue)
-                        .font(.score(20, weight: .semibold))
-                        .foregroundStyle(Theme.brass)
+                        .font(Theme.display(20, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
                         .padding(.top, 8)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
                         ForEach(Meter.all.filter { $0.kind == kind }) { meter in
@@ -21,10 +21,11 @@ struct MeterSheet: View {
             }
             .padding(20)
         }
-        .foregroundStyle(Theme.ivory)
-        .background(Theme.velvet)
+        .foregroundStyle(Theme.text)
+        .background { StageBackground() }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .preferredColorScheme(Theme.look.scheme)
     }
 
     private func tile(_ meter: Meter) -> some View {
@@ -36,12 +37,12 @@ struct MeterSheet: View {
             VStack(spacing: 8) {
                 TimeSignature(top: meter.top, bottom: meter.bottom, height: 50)
                 Text(meter.grouping ?? nickname(meter))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(Theme.label(12, weight: .semibold))
             }
             .frame(maxWidth: .infinity, minHeight: 98)
-            .foregroundStyle(selected ? Theme.velvetDeep : Theme.ivory)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(selected ? Theme.brass : Theme.ivory.opacity(0.07)))
+            .foregroundStyle(selected ? Theme.onAccent : Theme.text)
+            .background { Plate(role: selected ? .chosen : .quiet, cut: Theme.look.tileCut) }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

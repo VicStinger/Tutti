@@ -48,7 +48,7 @@ struct TempoRuler: View {
             var tick = Path()
             tick.move(to: CGPoint(x: x, y: 8))
             tick.addLine(to: CGPoint(x: x, y: 8 + length))
-            context.stroke(tick, with: .color(Theme.ivory.opacity(0.12 + 0.68 * fade)), lineWidth: major ? 2 : 1)
+            context.stroke(tick, with: .color(Theme.text.opacity(0.12 + 0.68 * fade)), lineWidth: major ? 2 : 1)
         }
 
         var occupied = -1000.0
@@ -56,20 +56,22 @@ struct TempoRuler: View {
             let x = middle + (marking.from - bpm) * Self.spacing
             let labelWidth = Double(marking.name.count) * 6.5
             guard x > -labelWidth, x < Double(size.width), x > occupied + 8 else { continue }
-            context.draw(Text(marking.name).italic().font(.score(12)).foregroundColor(Theme.brass),
+            context.draw(Text(marking.name).italic().font(Theme.display(12)).foregroundColor(Theme.accent),
                          at: CGPoint(x: x, y: Double(size.height) - 8), anchor: .leading)
             occupied = x + labelWidth
         }
 
+        // On paper the pointer is a red pencil mark.
+        let mark = Theme.look.id == .sheet ? Theme.sharp : Theme.accent
         var pointer = Path()
         pointer.move(to: CGPoint(x: middle - 7, y: 0))
         pointer.addLine(to: CGPoint(x: middle + 7, y: 0))
         pointer.addLine(to: CGPoint(x: middle, y: 10))
         pointer.closeSubpath()
-        context.fill(pointer, with: .color(Theme.brass))
+        context.fill(pointer, with: .color(mark))
         var needle = Path()
         needle.move(to: CGPoint(x: middle, y: 8))
         needle.addLine(to: CGPoint(x: middle, y: 30))
-        context.stroke(needle, with: .color(Theme.brass), lineWidth: 2)
+        context.stroke(needle, with: .color(mark), lineWidth: 2)
     }
 }

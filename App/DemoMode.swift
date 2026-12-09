@@ -1,13 +1,28 @@
 #if DEBUG
-import Foundation
+import UIKit
 
 extension AppModel {
-    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed` opens a
+    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker` opens a
     /// scripted screen so CI can take screenshots without a microphone, and
     /// `-demo live` runs the real audio code and reports to the system log.
+    /// `-theme sheet` picks the theme, `-colors 6E1423,FFC629` the school pair.
     func applyDemoArguments() {
         let arguments = ProcessInfo.processInfo.arguments
-        guard let flag = arguments.firstIndex(of: "-demo"), flag + 1 < arguments.count else { return }
+
+        func argument(after name: String) -> String? {
+            guard let flag = arguments.firstIndex(of: name), flag + 1 < arguments.count else { return nil }
+            return arguments[flag + 1]
+        }
+
+        guard let demo = argument(after: "-demo") else { return }
+
+        let themes = ThemeStore.shared
+        let colours = (argument(after: "-colors") ?? "")
+            .split(separator: ",")
+            .compactMap { UInt32($0, radix: 16) }
+        themes.primary = colours.count == 2 ? RGB(colours[0]) : Palette.defaultPrimary
+        themes.secondary = colours.count == 2 ? RGB(colours[1]) : Palette.defaultSecondary
+        themes.theme = argument(after: "-theme").flatMap(ThemeID.init(rawValue:)) ?? .hall
 
         settings.instrumentID = "bb-clarinet"
         settings.spelling = .band
@@ -16,7 +31,7 @@ extension AppModel {
         settings.flash = false
         settings.conductorView = .section
 
-        switch arguments[flag + 1] {
+        switch demo {
         case "intune":
             tab = .tuner
             tuner.showDemo(midi: 58, cents: 0.8)
@@ -47,6 +62,12 @@ extension AppModel {
             settings.accents = seven.defaultAccents
             settings.divisions = 2
             metronome.showDemo(beat: 1, fraction: 0.55)
+        case "picker":
+            tab = .tuner
+            tuner.showDemo(midi: 58, cents: 0.8)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                self.choosingTheme = true
+            }
         case "live":
             runAudioSmokeTest()
         default:
@@ -56,6 +77,8 @@ extension AppModel {
 
     /// Starts the metronome, drone and microphone for real.
     private func runAudioSmokeTest() {
+        let missing = Look.fontNames.filter { UIFont(name: $0, size: 12) == nil }
+        NSLog("TUTTI-SMOKE fonts missing=%@", missing.isEmpty ? "none" : missing.joined(separator: ","))
         tab = .metronome
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             self.metronome.start()

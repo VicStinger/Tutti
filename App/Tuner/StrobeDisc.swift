@@ -29,15 +29,16 @@ struct StrobeDisc: View {
     @State var motion = StrobeMotion()
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    private static let rings: [(inner: Double, outer: Double, bands: Int)] = [
-        (0.505, 0.585, 6), (0.598, 0.678, 12), (0.691, 0.771, 24), (0.784, 0.852, 48),
-    ]
-
     var body: some View {
+        let look = Theme.look
         TimelineView(.animation) { timeline in
             Canvas { context, size in
                 motion.advance(to: timeline.date, cents: cents)
-                drawDisc(context, size: size)
+                let state = DiscState(turn: reduceMotion ? 0 : motion.phase,
+                                      needle: motion.needle,
+                                      active: cents != nil,
+                                      inTune: inTune)
+                DiscArt.paint(look, context, size: size, state: state)
             }
         }
         .accessibilityElement()
@@ -49,63 +50,260 @@ struct StrobeDisc: View {
         if inTune { return "In tune" }
         return "\(Int(abs(cents).rounded())) cents \(cents < 0 ? "flat" : "sharp")"
     }
+}
 
-    private func drawDisc(_ context: GraphicsContext, size: CGSize) {
+/// One frame of the disc.
+struct DiscState {
+    /// How far the bands have turned, in radians.
+    var turn: Double
+    /// Where the pointer sits, in cents.
+    var needle: Double
+    var active: Bool
+    var inTune: Bool
+}
+
+/// Draws the disc in each theme's own way: lamp blocks, engraver's hatching,
+/// drill dots, chalk, fine red arcs or two-tone school colours.
+enum DiscArt {
+    private struct Ring {
+        let inner: Double
+        let outer: Double
+        let bands: Int
+    }
+
+    /// Each ring has twice as many bands as the one inside it.
+    private static let rings: [Ring] = [
+        Ring(inner: 0.505, outer: 0.585, bands: 6),
+        Ring(inner: 0.598, outer: 0.678, bands: 12),
+        Ring(inner: 0.691, outer: 0.771, bands: 24),
+        Ring(inner: 0.784, outer: 0.852, bands: 48),
+    ]
+
+    static func paint(_ look: Look, _ context: GraphicsContext, size: CGSize, state: DiscState) {
         let centre = CGPoint(x: size.width / 2, y: size.height / 2)
         let radius = Double(min(size.width, size.height)) / 2
-        let active = cents != nil
-        let lamp = inTune ? Theme.limelight : Theme.brass
+        let lamp = state.inTune ? look.inTune : look.accent
 
-        if inTune {
+        if state.inTune {
             context.fill(Path.circle(center: centre, radius: radius),
                          with: .radialGradient(
-                            Gradient(colors: [Theme.limelight.opacity(0.5), Theme.limelight.opacity(0)]),
+                            Gradient(colors: [look.inTune.opacity(0.5), look.inTune.opacity(0)]),
                             center: centre, startRadius: radius * 0.8, endRadius: radius))
         }
 
-        context.fill(Path.circle(center: centre, radius: radius * 0.875), with: .color(Theme.velvetDeep))
+        context.fill(Path.circle(center: centre, radius: radius * 0.875), with: .color(look.well))
 
-        // Each ring has twice as many bands as the one inside it.
-        let turn = reduceMotion ? 0 : motion.phase
-        for (index, ring) in Self.rings.enumerated() {
-            let period = 2 * Double.pi / Double(ring.bands)
-            var bands = Path()
-            for band in 0..<ring.bands {
-                let start = turn + Double(band) * period - Double.pi / 2
-                let end = start + period / 2
-                var sector = Path()
-                sector.addArc(center: centre, radius: radius * ring.outer,
-                              startAngle: .radians(start), endAngle: .radians(end), clockwise: false)
-                sector.addArc(center: centre, radius: radius * ring.inner,
-                              startAngle: .radians(end), endAngle: .radians(start), clockwise: true)
-                sector.closeSubpath()
-                bands.addPath(sector)
-            }
+        for (index, ring) in rings.enumerated() {
             // The outer rings smear away as the note drifts further off.
-            let smear = min(1, abs(motion.needle) / 30) * Double(index) / 3
-            let strength = active ? 0.95 - 0.6 * smear : 0.16
-            context.fill(bands, with: .color(lamp.opacity(strength)))
+            let smear: Double = min(1, abs(state.needle) / 30) * Double(index) / 3
+            let strength: Double = state.active ? 0.95 - 0.6 * smear : 0.16
+            paintRing(look, context, centre: centre, radius: radius, index: index, ring: ring,
+                      turn: state.turn, colour: lamp, strength: strength)
         }
 
-        context.stroke(Path.circle(center: centre, radius: radius * 0.875),
-                       with: .linearGradient(
-                        Gradient(colors: [Color(hex: 0xFFE6AE), Theme.brassDeep, Theme.brass]),
-                        startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)),
-                       lineWidth: radius * 0.022)
+        paintRim(look, context, size: size, centre: centre, radius: radius)
+        paintHub(look, context, centre: centre, radius: radius, lamp: lamp, inTune: state.inTune)
+        paintScale(look, context, centre: centre, radius: radius, state: state)
+    }
 
-        let hub = Path.circle(center: centre, radius: radius * 0.482)
-        context.fill(hub, with: .color(Theme.velvetDeep))
-        context.stroke(hub, with: .color(lamp.opacity(inTune ? 1 : 0.55)), lineWidth: 2)
+    private static func polar(_ centre: CGPoint, _ distance: Double, _ angle: Double) -> CGPoint {
+        CGPoint(x: Double(centre.x) + distance * cos(angle),
+                y: Double(centre.y) + distance * sin(angle))
+    }
 
-        drawScale(context, centre: centre, radius: radius)
+    private static func sector(_ centre: CGPoint, _ inner: Double, _ outer: Double,
+                               _ start: Double, _ end: Double) -> Path {
+        var path = Path()
+        path.addArc(center: centre, radius: outer,
+                    startAngle: .radians(start), endAngle: .radians(end), clockwise: false)
+        path.addArc(center: centre, radius: inner,
+                    startAngle: .radians(end), endAngle: .radians(start), clockwise: true)
+        path.closeSubpath()
+        return path
+    }
+
+    private static func paintRing(_ look: Look, _ context: GraphicsContext, centre: CGPoint, radius: Double,
+                                  index: Int, ring: Ring, turn: Double, colour: Color, strength: Double) {
+        let period: Double = 2 * Double.pi / Double(ring.bands)
+        let half: Double = period / 2
+        let inner: Double = radius * ring.inner
+        let outer: Double = radius * ring.outer
+        let starts: [Double] = (0..<ring.bands).map { band -> Double in
+            turn - Double.pi / 2 + Double(band) * period
+        }
+
+        switch look.id {
+        case .hall:
+            var bands = Path()
+            for start in starts {
+                bands.addPath(sector(centre, inner, outer, start, start + half))
+            }
+            context.fill(bands, with: .color(colour.opacity(strength)))
+
+        case .school:
+            var lit = Path()
+            var rest = Path()
+            for start in starts {
+                lit.addPath(sector(centre, inner, outer, start, start + half))
+                rest.addPath(sector(centre, inner, outer, start + half, start + period))
+            }
+            // The first school colour fills the gaps, unless it matches the second.
+            let distinct = look.palette.trim.contrast(with: look.palette.accent) > 1.8
+            let other = distinct ? look.trim.opacity(strength * 0.8) : Color.white.opacity(strength * 0.16)
+            context.fill(rest, with: .color(other))
+            context.fill(lit, with: .color(colour.opacity(strength)))
+
+        case .sheet:
+            // Engraver's hatching.
+            var hatch = Path()
+            let step: Double = 3.2 / ((inner + outer) / 2)
+            for start in starts {
+                var angle = start
+                while angle <= start + half {
+                    hatch.move(to: polar(centre, inner + 1, angle))
+                    hatch.addLine(to: polar(centre, outer - 1, angle))
+                    angle += step
+                }
+            }
+            context.stroke(hatch, with: .color(colour.opacity(strength)), lineWidth: 1.4)
+            context.stroke(Path.circle(center: centre, radius: inner),
+                           with: .color(look.text.opacity(0.2)), lineWidth: 0.6)
+
+        case .stadium:
+            // Marching drill: dots that file round the ring.
+            let dot: Double = (outer - inner) * 0.8
+            let middle: Double = (inner + outer) / 2
+            let fits: Double = half * middle / (dot * 1.15)
+            let count = max(1, Int(fits))
+            var lit = Path()
+            var dim = Path()
+            for start in starts {
+                for k in 0..<(count * 2) {
+                    let angle: Double = start + (Double(k) + 0.5) * half / Double(count)
+                    let point = polar(centre, middle, angle)
+                    let rect = CGRect(x: Double(point.x) - dot / 2, y: Double(point.y) - dot / 2,
+                                      width: dot, height: dot)
+                    if k < count {
+                        lit.addEllipse(in: rect)
+                    } else {
+                        dim.addEllipse(in: rect)
+                    }
+                }
+            }
+            context.fill(dim, with: .color(Color.white.opacity(0.09)))
+            context.fill(lit, with: .color(colour.opacity(strength)))
+
+        case .chalk:
+            // The wobble belongs to the band, so it turns with it.
+            var fills = Path()
+            var strokes = Path()
+            let rough: Double = radius * 0.007
+            for (band, start) in starts.enumerated() {
+                let seed = index * 97 + band
+                var shape = Path()
+                for k in 0...5 {
+                    let angle: Double = start + half * Double(k) / 5
+                    let point = polar(centre, outer + wobble(k, seed) * rough, angle)
+                    if k == 0 {
+                        shape.move(to: point)
+                    } else {
+                        shape.addLine(to: point)
+                    }
+                }
+                for k in 0...5 {
+                    let angle: Double = start + half - half * Double(k) / 5
+                    shape.addLine(to: polar(centre, inner + wobble(k + 31, seed) * rough, angle))
+                }
+                shape.closeSubpath()
+                fills.addPath(shape)
+                for k in 0..<3 {
+                    let angle: Double = start + half * (0.2 + 0.3 * Double(k))
+                    strokes.move(to: polar(centre, inner + 2, angle + wobble(k, seed) * 0.012))
+                    strokes.addLine(to: polar(centre, outer - 2, angle - wobble(k + 5, seed) * 0.012))
+                }
+            }
+            context.fill(fills, with: .color(colour.opacity(strength * 0.65)))
+            context.stroke(strokes, with: .color(colour.opacity(strength)), lineWidth: 0.9)
+
+        case .pit:
+            var arcs = Path()
+            let depths: [Double] = [0.3, 0.7]
+            for start in starts {
+                for depth in depths {
+                    var arc = Path()
+                    arc.addArc(center: centre, radius: inner + (outer - inner) * depth,
+                               startAngle: .radians(start), endAngle: .radians(start + half), clockwise: false)
+                    arcs.addPath(arc)
+                }
+            }
+            context.stroke(arcs, with: .color(colour.opacity(strength)), lineWidth: 2.4)
+        }
+    }
+
+    private static func paintRim(_ look: Look, _ context: GraphicsContext, size: CGSize,
+                                 centre: CGPoint, radius: Double) {
+        let edge: Double = radius * 0.875
+        let rim = Path.circle(center: centre, radius: edge)
+        let outside = Path.circle(center: centre, radius: edge + radius * 0.018)
+
+        switch look.id {
+        case .hall:
+            context.stroke(rim,
+                           with: .linearGradient(
+                            Gradient(colors: [look.accentLight, look.accentDeep, look.accent]),
+                            startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)),
+                           lineWidth: radius * 0.022)
+        case .sheet:
+            context.stroke(rim, with: .color(look.text), lineWidth: 1.8)
+            context.stroke(outside, with: .color(look.text.opacity(0.6)), lineWidth: 0.7)
+        case .stadium:
+            context.stroke(rim, with: .color(Color.white), lineWidth: radius * 0.018)
+            context.stroke(outside, with: .color(look.accent), lineWidth: radius * 0.012)
+        case .chalk:
+            context.stroke(Sketch.circle(center: centre, radius: edge, seed: 3, amount: radius * 0.006),
+                           with: .color(look.text.opacity(0.85)), lineWidth: 2)
+            context.stroke(Sketch.circle(center: centre, radius: edge + radius * 0.012, seed: 11,
+                                         amount: radius * 0.008),
+                           with: .color(look.text.opacity(0.4)), lineWidth: 1)
+        case .pit:
+            context.stroke(rim, with: .color(look.accentDeep), lineWidth: 1)
+        case .school:
+            context.stroke(rim, with: .color(look.accent), lineWidth: radius * 0.028)
+            context.stroke(rim, with: .color(Color.white), lineWidth: radius * 0.008)
+        }
+    }
+
+    private static func paintHub(_ look: Look, _ context: GraphicsContext, centre: CGPoint, radius: Double,
+                                 lamp: Color, inTune: Bool) {
+        let size: Double = radius * 0.482
+        let hub: Path
+        if look.id == .chalk {
+            hub = Sketch.circle(center: centre, radius: size, seed: 5, amount: radius * 0.005)
+        } else {
+            hub = Path.circle(center: centre, radius: size)
+        }
+        let width: CGFloat
+        switch look.id {
+        case .school: width = 4
+        case .pit: width = 1
+        default: width = 2
+        }
+        context.fill(hub, with: .color(look.well))
+        context.stroke(hub, with: .color(lamp.opacity(inTune ? 1 : 0.55)), lineWidth: width)
+        if look.id == .sheet {
+            context.stroke(Path.circle(center: centre, radius: size - 4),
+                           with: .color(look.text.opacity(0.35)), lineWidth: 0.7)
+        }
     }
 
     /// The cents arc across the top: flat to the left, sharp to the right.
-    private func drawScale(_ context: GraphicsContext, centre: CGPoint, radius: Double) {
+    private static func paintScale(_ look: Look, _ context: GraphicsContext, centre: CGPoint, radius: Double,
+                                   state: DiscState) {
+        func angle(_ value: Double) -> Double {
+            -Double.pi / 2 + value / 50 * Double.pi / 3
+        }
         func point(_ value: Double, _ distance: Double) -> CGPoint {
-            let angle = -Double.pi / 2 + value / 50 * Double.pi / 3
-            return CGPoint(x: Double(centre.x) + distance * cos(angle),
-                           y: Double(centre.y) + distance * sin(angle))
+            polar(centre, distance, angle(value))
         }
 
         for value in stride(from: -50, through: 50, by: 5) {
@@ -113,21 +311,62 @@ struct StrobeDisc: View {
             var tick = Path()
             tick.move(to: point(Double(value), radius * (major ? 0.908 : 0.922)))
             tick.addLine(to: point(Double(value), radius * (major ? 0.985 : 0.966)))
-            let colour = value == 0 ? Theme.limelight : Theme.ivory.opacity(major ? 0.7 : 0.35)
+            let colour = value == 0 ? look.inTune : look.text.opacity(major ? 0.7 : 0.35)
             context.stroke(tick, with: .color(colour),
                            style: StrokeStyle(lineWidth: major ? 2.5 : 1.5, lineCap: .round))
         }
 
         let symbol = Font.system(size: radius * 0.11, weight: .semibold)
-        context.draw(Text("♭").font(symbol).foregroundColor(Theme.flat), at: point(-58, radius * 0.945))
-        context.draw(Text("♯").font(symbol).foregroundColor(Theme.sharp), at: point(58, radius * 0.945))
+        context.draw(Text("♭").font(symbol).foregroundColor(look.flat), at: point(-58, radius * 0.945))
+        context.draw(Text("♯").font(symbol).foregroundColor(look.sharp), at: point(58, radius * 0.945))
 
-        if cents != nil {
-            let colour = inTune ? Theme.limelight : (motion.needle < 0 ? Theme.flat : Theme.sharp)
+        guard state.active else { return }
+        let colour = state.inTune ? look.inTune : (state.needle < 0 ? look.flat : look.sharp)
+        let here = point(state.needle, radius * 0.945)
+        let size: Double = radius * 0.042
+
+        switch look.id {
+        case .hall:
             var glow = context
             glow.addFilter(.shadow(color: colour, radius: 9))
-            glow.fill(Path.circle(center: point(motion.needle, radius * 0.945), radius: radius * 0.042),
-                      with: .color(colour))
+            glow.fill(Path.circle(center: here, radius: size), with: .color(colour))
+        case .sheet:
+            // A pencilled arrow.
+            var arrow = Path()
+            arrow.move(to: point(state.needle, radius * 0.896))
+            arrow.addLine(to: point(state.needle - 2.6, radius * 0.995))
+            arrow.addLine(to: point(state.needle + 2.6, radius * 0.995))
+            arrow.closeSubpath()
+            context.fill(arrow, with: .color(colour))
+        case .stadium:
+            // A football.
+            let long: Double = size * 2
+            let short: Double = size * 1.15
+            var ball = Path()
+            ball.move(to: CGPoint(x: -long, y: 0))
+            ball.addQuadCurve(to: CGPoint(x: long, y: 0), control: CGPoint(x: 0, y: -short * 2))
+            ball.addQuadCurve(to: CGPoint(x: -long, y: 0), control: CGPoint(x: 0, y: short * 2))
+            var laces = Path()
+            laces.move(to: CGPoint(x: -long * 0.35, y: 0))
+            laces.addLine(to: CGPoint(x: long * 0.35, y: 0))
+            for k in -1...1 {
+                let x: Double = Double(k) * long * 0.22
+                laces.move(to: CGPoint(x: x, y: -short * 0.3))
+                laces.addLine(to: CGPoint(x: x, y: short * 0.3))
+            }
+            let lean: Double = angle(state.needle) + Double.pi / 2
+            let place = CGAffineTransform(translationX: here.x, y: here.y).rotated(by: lean)
+            context.fill(ball.applying(place), with: .color(colour))
+            context.stroke(laces.applying(place), with: .color(Color.black.opacity(0.65)), lineWidth: 1.2)
+        case .chalk:
+            context.stroke(Sketch.circle(center: here, radius: size * 1.25, seed: 9, amount: 1),
+                           with: .color(colour), lineWidth: 2)
+            context.fill(Path.circle(center: here, radius: size * 0.55), with: .color(colour))
+        case .pit:
+            context.fill(Path.circle(center: here, radius: size * 0.85), with: .color(colour))
+        case .school:
+            context.fill(Path.circle(center: here, radius: size * 1.25), with: .color(Color.white))
+            context.fill(Path.circle(center: here, radius: size * 0.85), with: .color(colour))
         }
     }
 }

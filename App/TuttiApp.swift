@@ -8,8 +8,6 @@ struct TuttiApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .preferredColorScheme(.dark)
-                .tint(Theme.brass)
         }
     }
 }

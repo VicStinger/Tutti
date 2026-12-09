@@ -3,10 +3,10 @@
 A tuner, drone and metronome for concert band. iPhone and iPad, iOS 17 or later.
 
 <p>
-  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/intune.png" width="24%" alt="Strobe tuner showing a note in tune">
-  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/flat.png" width="24%" alt="Strobe tuner showing an alto sax that is flat">
-  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/drone.png" width="24%" alt="Drone playing a pure B flat major chord">
-  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/metronome.png" width="24%" alt="Metronome with a conductor's baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-intune.png" width="24%" alt="Strobe tuner showing a note in tune">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-flat.png" width="24%" alt="Strobe tuner showing an alto sax that is flat">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-drone.png" width="24%" alt="Drone playing a pure B flat major chord">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-metronome.png" width="24%" alt="Metronome with a conductor's baton">
 </p>
 
 **[Download the latest IPA](https://github.com/VicStinger/Tutti/releases/latest)**
@@ -30,6 +30,30 @@ A tuner, drone and metronome for concert band. iPhone and iPad, iOS 17 or later.
 - Subdivisions, and a tap on any beat to accent or silence it.
 - A baton conducts the pattern, drawn from the band's side or the podium.
 - Keeps going while you read music in another app or lock the screen.
+
+## Themes
+
+Tap the paint palette at the top of any screen to change the look. A theme changes much more than the colors: the typeface, the shape of the buttons, the scenery, the strobe disc, the chord figure and the conductor's baton.
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/sheet-metronome.png" width="32%" alt="Sheet Music theme, with a conductor's red and blue pencil for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/stadium-metronome.png" width="32%" alt="Friday Night theme, on a marching field">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/chalk-metronome.png" width="32%" alt="Chalkboard theme">
+</p>
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/pit-metronome.png" width="32%" alt="Pit Light theme, red on black">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/school-maroon-metronome.png" width="32%" alt="School Colors theme in maroon and gold">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/school-picker.png" width="32%" alt="The theme picker">
+</p>
+
+| Theme | The look |
+| --- | --- |
+| Concert Hall | Velvet and brass, with a corked baton. |
+| Sheet Music | Ink on paper, the one light theme. An engraved disc and a conductor's red and blue pencil. |
+| Friday Night | A marching field under the lights. A drum major's mace, and a football for the tuning needle. |
+| Chalkboard | Slate, chalk dust and hand-drawn outlines. |
+| Pit Light | Red on black, to keep your eyes adjusted in a dark pit. Only "in tune" turns amber. |
+| School Colors | You pick two colors and the whole app is repainted in them. Pairs that would be hard to read are adjusted. |
 
 ## Install it
 

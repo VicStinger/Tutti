@@ -13,15 +13,16 @@ struct ConductorStage: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
+        let look = Theme.look
         TimelineView(.animation(paused: !running)) { timeline in
             Canvas { context, size in
-                drawStage(context, size: size, date: timeline.date)
+                drawStage(look, context, size: size, date: timeline.date)
             }
         }
         .accessibilityHidden(true)
     }
 
-    private func drawStage(_ context: GraphicsContext, size: CGSize, date _: Date) {
+    private func drawStage(_ look: Look, _ context: GraphicsContext, size: CGSize, date _: Date) {
         let height = Double(size.height)
         let width = min(Double(size.width), height * 1.35)
         let left = (Double(size.width) - width) / 2
@@ -36,32 +37,18 @@ struct ConductorStage: View {
         let playing = now.running && now.serial >= 0
         let beat = ((now.beat % count) + count) % count
 
-        // The whole bar, faintly, so you can see where it is going.
-        var route = Path()
+        var route: [CGPoint] = []
         for index in 0..<count {
             for step in 0...32 {
-                let point = place(pattern.position(beat: index, fraction: Double(step) / 32))
-                if index == 0 && step == 0 {
-                    route.move(to: point)
-                } else {
-                    route.addLine(to: point)
-                }
+                route.append(place(pattern.position(beat: index, fraction: Double(step) / 32)))
             }
         }
-        context.stroke(route, with: .color(Theme.ivory.opacity(0.16)),
-                       style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [2, 6]))
+        BatonArt.route(look, context, points: route)
 
         let marker = min(17.0, max(11.0, height * 0.058))
         for (index, ictus) in pattern.ictus.enumerated() {
-            let centre = place(ictus)
-            let current = playing && index == beat
-            let circle = Path.circle(center: centre, radius: marker)
-            context.fill(circle, with: .color(current ? Theme.brass : Theme.velvetDeep.opacity(0.85)))
-            context.stroke(circle, with: .color(Theme.brass.opacity(0.6)), lineWidth: 1.5)
-            context.draw(Text("\(index + 1)")
-                            .font(.score(marker * 1.05, weight: .bold))
-                            .foregroundColor(current ? Theme.velvetDeep : Theme.ivory),
-                         at: centre)
+            BatonArt.marker(look, context, centre: place(ictus), radius: marker,
+                            number: index + 1, current: playing && index == beat)
         }
 
         // A ring spreads from the ictus as the beat lands.
@@ -70,7 +57,7 @@ struct ConductorStage: View {
             let t = now.fraction / 0.45
             let reach = accent == .strong ? 56.0 : 32.0
             context.stroke(Path.circle(center: place(pattern.ictus[beat]), radius: marker + t * reach),
-                           with: .color(Theme.brass.opacity((1 - t) * 0.9)),
+                           with: .color(look.accent.opacity((1 - t) * 0.9)),
                            lineWidth: 3.5 * (1 - t) + 0.5)
         }
 
@@ -78,54 +65,42 @@ struct ConductorStage: View {
 
         if playing && !reduceMotion {
             let timing = ClickPattern(bpm: bpm, meter: meter, divisions: 1, accents: [])
-            var previous = tip
+            var trail = [tip]
             for k in 1...22 {
                 let past = now.advanced(by: -Double(k) * 0.013, in: timing)
-                let point = place(pattern.position(beat: past.beat, fraction: past.fraction))
-                let strength = 1 - Double(k) / 23
-                var segment = Path()
-                segment.move(to: previous)
-                segment.addLine(to: point)
-                context.stroke(segment, with: .color(Theme.brass.opacity(strength * 0.85)),
-                               style: StrokeStyle(lineWidth: 1 + 9 * strength, lineCap: .round))
-                previous = point
+                trail.append(place(pattern.position(beat: past.beat, fraction: past.fraction)))
             }
+            BatonArt.trail(look, context, points: trail)
         }
 
-        drawBaton(context, tip: tip, width: width, height: height, left: left)
+        let grip = hand(tip: tip, width: width, height: height, left: left, canvas: size)
+        BatonArt.baton(look, context, tip: tip, grip: grip)
     }
 
-    private func drawBaton(_ context: GraphicsContext, tip: CGPoint, width: Double, height: Double, left: Double) {
-        // The hand sits below the stage, to the conductor's right.
+    /// Where the hand holds the baton: below the stage and to the conductor's
+    /// right, but never off the edge of the screen.
+    private func hand(tip: CGPoint, width: Double, height: Double, left: Double, canvas: CGSize) -> CGPoint {
         let handX = mirrored ? left - width * 0.2 : left + width * 1.2
         let handY = height * 1.35
         let dx = handX - Double(tip.x)
         let dy = handY - Double(tip.y)
         let distance = max(1, (dx * dx + dy * dy).squareRoot())
-        let ux = dx / distance
-        let uy = dy / distance
-        let length = min(width * 0.36, height * 0.46)
-        let grip = CGPoint(x: Double(tip.x) + ux * length, y: Double(tip.y) + uy * length)
+        let length: Double = min(width * 0.36, height * 0.46)
 
-        func side(_ base: CGPoint, _ half: Double) -> CGPoint {
-            CGPoint(x: Double(base.x) - uy * half, y: Double(base.y) + ux * half)
-        }
+        // Room for the grip itself.
+        let margin = 16.0
+        let right: Double = Double(canvas.width) - margin
+        let floor: Double = Double(canvas.height) - margin
+        let side: Double = dx < 0 ? -1 : 1
 
-        var stick = Path()
-        stick.move(to: side(grip, 3.2))
-        stick.addLine(to: side(tip, 1))
-        stick.addLine(to: side(tip, -1))
-        stick.addLine(to: side(grip, -3.2))
-        stick.closeSubpath()
-        context.fill(stick, with: .color(Theme.ivory))
-
-        let turn = CGAffineTransform(rotationAngle: atan2(uy, ux))
-            .concatenating(CGAffineTransform(translationX: grip.x, y: grip.y))
-        let cork = Path(ellipseIn: CGRect(x: -13, y: -7.5, width: 26, height: 15)).applying(turn)
-        context.fill(cork, with: .color(Theme.cork))
-
-        var glow = context
-        glow.addFilter(.shadow(color: Theme.brass, radius: 11))
-        glow.fill(Path.circle(center: tip, radius: 6.5), with: .color(Theme.ivory))
+        var y: Double = min(Double(tip.y) + dy / distance * length, floor)
+        let drop: Double = y - Double(tip.y)
+        let across: Double = max(0, length * length - drop * drop).squareRoot()
+        let x: Double = min(max(Double(tip.x) + side * across, margin), right)
+        // Where the edge pulled the hand in, the stick hangs more steeply instead.
+        let run: Double = x - Double(tip.x)
+        let down: Double = max(0, length * length - run * run).squareRoot()
+        y = min(Double(tip.y) + down, floor)
+        return CGPoint(x: x, y: y)
     }
 }

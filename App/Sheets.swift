@@ -1,5 +1,24 @@
 import SwiftUI
 
+extension View {
+    /// A list, form or page dressed in the current theme.
+    func themedPage(_ title: String) -> some View {
+        scrollContentBackground(.hidden)
+            .background { StageBackground() }
+            .foregroundStyle(Theme.text)
+            .font(Theme.label(17))
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title)
+                        .font(Theme.display(18, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                }
+            }
+    }
+}
+
 extension ClickSound {
     var title: String {
         switch self {
@@ -25,17 +44,15 @@ struct InstrumentSheet: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.velvet)
-            .navigationTitle("Your instrument")
-            .navigationBarTitleDisplayMode(.inline)
+            .themedPage("Your instrument")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                 }
             }
         }
-        .tint(Theme.brass)
+        .tint(Theme.accent)
+        .preferredColorScheme(Theme.look.scheme)
     }
 
     private func row(_ instrument: Instrument) -> some View {
@@ -46,16 +63,16 @@ struct InstrumentSheet: View {
         } label: {
             HStack {
                 Text(instrument.name)
-                    .foregroundStyle(Theme.ivory)
+                    .foregroundStyle(Theme.text)
                 Spacer()
                 Text("in \(instrument.key)")
-                    .foregroundStyle(Theme.ivorySoft)
+                    .foregroundStyle(Theme.textSoft)
                 Image(systemName: "checkmark")
-                    .foregroundStyle(Theme.brass)
+                    .foregroundStyle(Theme.accent)
                     .opacity(selected ? 1 : 0)
             }
         }
-        .listRowBackground(Theme.velvetLit.opacity(0.6))
+        .listRowBackground(Theme.surface)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -78,7 +95,7 @@ struct SettingsSheet: View {
                         Text("All sharps").tag(Spelling.sharps)
                     }
                 }
-                .listRowBackground(Theme.velvetLit.opacity(0.6))
+                .listRowBackground(Theme.surface)
 
                 Section {
                     Picker("Sound", selection: $settings.sound) {
@@ -87,32 +104,32 @@ struct SettingsSheet: View {
                         }
                     }
                     Toggle("Vibrate on each beat", isOn: $settings.haptics)
+                        .tint(Theme.look.switchTint)
                     Toggle("Flash on each beat", isOn: $settings.flash)
+                        .tint(Theme.look.switchTint)
                 } header: {
                     Text("Metronome")
                 } footer: {
                     Text("Leave the flash off if flashing lights bother you or anyone nearby.")
                 }
-                .listRowBackground(Theme.velvetLit.opacity(0.6))
+                .listRowBackground(Theme.surface)
 
                 Section {
                     Text("Pitch is worked out on your device. Nothing is recorded or sent anywhere.")
                     Text("Music symbols are set in Bravura by Steinberg, under the SIL Open Font License.")
                 }
-                .font(.footnote)
-                .listRowBackground(Theme.velvetLit.opacity(0.6))
+                .font(Theme.label(13))
+                .listRowBackground(Theme.surface)
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.velvet)
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .themedPage("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
         }
-        .tint(Theme.brass)
+        .tint(Theme.accent)
+        .preferredColorScheme(Theme.look.scheme)
         .onChange(of: settings.sound) { _, _ in
             app.metronome.apply()
         }

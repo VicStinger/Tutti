@@ -30,24 +30,32 @@ struct DroneView: View {
             if geometry.size.width > geometry.size.height {
                 HStack(spacing: 24) {
                     circleOfFifths(side: min(geometry.size.height - 16, geometry.size.width * 0.5))
-                    ScrollView {
-                        controls.padding(.vertical, 8)
+                    VStack(spacing: 0) {
+                        ScrollView {
+                            controls.padding(.vertical, 8)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        startButton.padding(.bottom, 8)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
                 }
                 .padding(.horizontal, 16)
                 .frame(width: geometry.size.width, height: geometry.size.height)
             } else {
-                ScrollView {
-                    VStack(spacing: 14) {
-                        circleOfFifths(side: portraitSide(in: geometry.size))
-                        controls
+                VStack(spacing: 0) {
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            circleOfFifths(side: portraitSide(in: geometry.size))
+                            controls
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                    .scrollBounceBehavior(.basedOnSize)
+                    startButton
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .onChange(of: app.settings.droneChord) { _, _ in app.drone.refresh() }
@@ -57,7 +65,8 @@ struct DroneView: View {
     }
 
     private func portraitSide(in size: CGSize) -> CGFloat {
-        let roomAboveControls: CGFloat = max(270, size.height - 300)
+        // Leaves room for the controls and the Start button below them.
+        let roomAboveControls: CGFloat = max(250, size.height - 355)
         let widest: CGFloat = min(size.width - 24, 560)
         return min(widest, roomAboveControls)
     }
@@ -77,13 +86,13 @@ struct DroneView: View {
 
         return ZStack {
             ChordFigure(lobes: chord.lobes, drift: drift, playing: app.drone.isPlaying,
-                        colour: beatless ? Theme.limelight : Theme.brass)
+                        colour: beatless ? Theme.inTune : Theme.accent)
                 .frame(width: side - button * 2 - 12, height: side - button * 2 - 12)
             VStack(spacing: 0) {
                 NoteLabel(note: concert, size: side * 0.13)
                 Text(settings.instrument.isTransposing ? "your \(written.text)" : "concert")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Theme.ivorySoft)
+                    .font(Theme.label(14, weight: .medium))
+                    .foregroundStyle(Theme.textSoft)
             }
             ForEach(0..<12, id: \.self) { step in
                 let pitchClass = (step * 7) % 12
@@ -99,17 +108,20 @@ struct DroneView: View {
         let selected = app.settings.dronePitchClass == pitchClass
         let playing = selected && app.drone.isPlaying
         let name = NoteName(midi: 60 + pitchClass, spelling: app.settings.spelling).name
-        let fill = selected ? (playing ? Theme.limelight : Theme.brass) : Theme.velvetDeep.opacity(0.75)
+        let look = Theme.look
+        let shape = MarkerShape(kind: look.markerKind)
+        let fill = selected ? (playing ? look.inTune : look.accent) : look.well.opacity(0.8)
+        let ink = selected ? (playing ? look.onInTune : look.onAccent) : look.text
         return Button {
             app.drone.select(pitchClass: pitchClass)
         } label: {
             Text(name)
-                .font(.score(size * 0.4, weight: .semibold))
-                .foregroundStyle(selected ? Theme.velvetDeep : Theme.ivory)
+                .font(look.display(size * 0.4, weight: .semibold))
+                .foregroundStyle(ink)
                 .frame(width: size, height: size)
-                .background(Circle().fill(fill))
-                .overlay(Circle().strokeBorder(Theme.brass.opacity(0.45), lineWidth: 1))
-                .shadow(color: playing ? Theme.limelight.opacity(0.8) : .clear, radius: 12)
+                .background { shape.fill(fill) }
+                .overlay { shape.strokeBorder(look.markerStroke, lineWidth: look.markerWidth) }
+                .shadow(color: playing ? look.inTune.opacity(0.8) : .clear, radius: 12)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -147,29 +159,31 @@ struct DroneView: View {
             }
 
             Text(app.drone.failure ?? explanation)
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.ivorySoft)
+                .font(Theme.label(14))
+                .foregroundStyle(Theme.textSoft)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 36)
 
             HStack(spacing: 8) {
                 Text("Tune to")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.ivorySoft)
+                    .font(Theme.label(15, weight: .medium))
+                    .foregroundStyle(Theme.textSoft)
                 Spacer(minLength: 4)
                 tuningButton("B♭", pitchClass: 10, octave: 3)
                 tuningButton("F", pitchClass: 5, octave: 3)
                 tuningButton("A", pitchClass: 9, octave: 4)
             }
-
-            Button {
-                app.drone.toggle()
-            } label: {
-                Label(app.drone.isPlaying ? "Stop drone" : "Start drone",
-                      systemImage: app.drone.isPlaying ? "stop.fill" : "play.fill")
-            }
-            .buttonStyle(StageButtonStyle(filled: true))
         }
+    }
+
+    private var startButton: some View {
+        Button {
+            app.drone.toggle()
+        } label: {
+            Label(app.drone.isPlaying ? "Stop drone" : "Start drone",
+                  systemImage: app.drone.isPlaying ? "stop.fill" : "play.fill")
+        }
+        .buttonStyle(StageButtonStyle(filled: true))
     }
 
     private var octaveStepper: some View {
@@ -195,10 +209,9 @@ struct DroneView: View {
             .disabled(app.settings.droneOctave >= 5)
             .accessibilityLabel("Octave up")
         }
-        .font(.system(size: 15, weight: .semibold))
+        .font(Theme.label(15, weight: .semibold))
         .buttonStyle(.plain)
-        .background(Capsule().fill(Theme.ivory.opacity(0.07)))
-        .overlay(Capsule().strokeBorder(Theme.brass.opacity(0.32), lineWidth: 1))
+        .background { Plate(role: .quiet, cut: Theme.look.pillCut) }
         .frame(maxWidth: .infinity)
     }
 

@@ -3,6 +3,7 @@ import CoreText
 
 /// Code points from the Standard Music Font Layout (SMuFL).
 enum Smufl {
+    static let gClef: UniChar = 0xE050
     static let flat: UniChar = 0xE260
     static let sharp: UniChar = 0xE262
     static let halfNote: UniChar = 0xECA3
@@ -30,7 +31,7 @@ enum MusicFont {
               let graphicsFont = CGFont(provider)
         else { return [:] }
         let font = CTFontCreateWithGraphicsFont(graphicsFont, 1000, nil, nil)
-        var codes: [UniChar] = [Smufl.flat, Smufl.sharp, Smufl.halfNote, Smufl.quarterNote,
+        var codes: [UniChar] = [Smufl.gClef, Smufl.flat, Smufl.sharp, Smufl.halfNote, Smufl.quarterNote,
                                 Smufl.eighthNote, Smufl.augmentationDot]
         codes += (0...9).map { Smufl.timeSignatureDigit($0) }
 
@@ -136,7 +137,7 @@ struct TimeSignature: View {
     }
 }
 
-/// A note name set like a printed part: serif letter, engraved accidental, small octave.
+/// A note name set like a printed part: letter, engraved accidental, small octave.
 struct NoteLabel: View {
     let note: NoteName
     let size: CGFloat
@@ -145,14 +146,14 @@ struct NoteLabel: View {
     var body: some View {
         HStack(alignment: .center, spacing: size * 0.04) {
             Text(note.letter)
-                .font(.score(size, weight: .semibold))
+                .font(Theme.display(size, weight: .semibold))
             if showsOctave || note.accidental != .natural {
                 VStack(spacing: size * 0.07) {
                     accidental
                         .frame(width: size * 0.22, height: size * 0.46)
                     if showsOctave {
                         Text(String(note.octave))
-                            .font(.score(size * 0.26, weight: .medium))
+                            .font(Theme.display(size * 0.26, weight: .medium))
                             .frame(height: size * 0.26)
                     }
                 }
@@ -251,7 +252,7 @@ struct NoteGroupIcon: View {
                 context.fill(Path.circle(center: dot, radius: 1.8), with: .color(color))
             }
             if tuplet, let first = stems.first, let last = stems.last {
-                context.draw(Text("3").font(.system(size: 9, weight: .bold, design: .serif)).foregroundColor(color),
+                context.draw(Text("3").font(Theme.display(9, weight: .bold)).foregroundColor(color),
                              at: CGPoint(x: (first + last) / 2, y: stemTop - 5))
             }
         }

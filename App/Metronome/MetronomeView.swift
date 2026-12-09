@@ -51,8 +51,8 @@ struct MetronomeView: View {
         VStack(spacing: 0) {
             Text(app.metronome.failure ?? Tempo.marking(for: app.settings.bpm))
                 .italic()
-                .font(.score(20))
-                .foregroundStyle(Theme.brass)
+                .font(Theme.display(20))
+                .foregroundStyle(Theme.accent)
             HStack(spacing: 0) {
                 stepButton("minus", by: -1, label: "Slower")
                 Spacer(minLength: 4)
@@ -60,9 +60,9 @@ struct MetronomeView: View {
                     BeatUnitGlyph(unit: app.settings.meter.unit, height: 38)
                         .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
                     Text("=")
-                        .font(.score(30))
+                        .font(Theme.display(30))
                     Text("\(Int(app.settings.bpm))")
-                        .font(.score(68, weight: .semibold))
+                        .font(Theme.display(68, weight: .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .fixedSize()
@@ -81,9 +81,8 @@ struct MetronomeView: View {
             Image(systemName: symbol)
                 .font(.system(size: 20, weight: .bold))
                 .frame(width: 52, height: 52)
-                .background(Circle().fill(Theme.ivory.opacity(0.07)))
-                .overlay(Circle().strokeBorder(Theme.brass.opacity(0.35), lineWidth: 1))
-                .contentShape(Circle())
+                .background { Plate(role: .quiet, cut: Theme.look.pillCut) }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .buttonRepeatBehavior(.enabled)
@@ -113,8 +112,8 @@ struct MetronomeView: View {
             app.settings.conductorView = fromSection ? .podium : .section
         } label: {
             Label(fromSection ? "As the band sees it" : "From the podium", systemImage: "arrow.left.arrow.right")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Theme.ivorySoft)
+                .font(Theme.label(13, weight: .medium))
+                .foregroundStyle(Theme.textSoft)
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
         }
@@ -140,7 +139,7 @@ struct MetronomeView: View {
                 HStack(spacing: 7) {
                     TimeSignature(top: app.settings.meter.top, bottom: app.settings.meter.bottom, height: 32)
                     if let grouping = app.settings.meter.grouping {
-                        Text(grouping).font(.system(size: 12, weight: .semibold))
+                        Text(grouping).font(Theme.label(12, weight: .semibold))
                     }
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 11, weight: .bold))
@@ -152,7 +151,7 @@ struct MetronomeView: View {
 
             SegmentBar(values: app.settings.meter.divisionChoices, selection: divisions) { value in
                 NoteGroupIcon(unit: app.settings.meter.unit, divisions: value,
-                              color: app.settings.divisions == value ? Theme.velvetDeep : Theme.ivory)
+                              color: app.settings.divisions == value ? Theme.onAccent : Theme.text)
                     .frame(width: 40, height: 28)
             }
         }
@@ -181,7 +180,7 @@ struct MetronomeView: View {
     private var flash: some View {
         if app.settings.flash && app.metronome.isRunning {
             TimelineView(.animation) { timeline in
-                Theme.brass.opacity(flashStrength(at: timeline.date))
+                Theme.accent.opacity(flashStrength(at: timeline.date))
             }
             .ignoresSafeArea()
         }
@@ -245,14 +244,14 @@ struct BeatRow: View {
             height = 22
             name = "silent"
         }
-        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        let fill = accent == .mute ? Color.clear : (lit ? Theme.limelight : Theme.brass.opacity(0.55))
+        let shape = ControlShape(cut: Theme.look.barCut)
+        let fill = accent == .mute ? Color.clear : (lit ? Theme.inTune : Theme.accent.opacity(0.6))
         return VStack(spacing: 0) {
             Spacer(minLength: 0)
             shape
                 .fill(fill)
                 .overlay(shape.strokeBorder(
-                    lit ? Theme.limelight : Theme.brass.opacity(0.6),
+                    lit ? Theme.inTune : Theme.accent.opacity(0.75),
                     style: StrokeStyle(lineWidth: 1.5, dash: accent == .mute ? [4, 4] : [])))
                 .frame(height: height)
         }

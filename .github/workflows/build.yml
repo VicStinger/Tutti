@@ -92,12 +92,19 @@ jobs:
           set -euo pipefail
           version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Payload/Tutti.app/Info.plist)
           tag="v$version"
+          # What is new in this version lives in .github/release-notes/<version>.md.
+          notes=".github/release-notes/$version.md"
+          if [ ! -f "$notes" ]; then
+            notes="$RUNNER_TEMP/notes.md"
+            echo "Unsigned IPA for iPhone and iPad, iOS 17 or later. Install it with Sideloadly, AltStore or SideStore. See the README for the steps." > "$notes"
+          fi
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" Tutti.ipa --clobber
+            gh release edit "$tag" --notes-file "$notes"
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true
           else
             gh release create "$tag" Tutti.ipa --target "$GITHUB_SHA" --title "Tutti $version" \
-              --notes "Unsigned IPA for iPhone and iPad, iOS 17 or later. Install it with Sideloadly, AltStore or SideStore. See the README for the steps."
+              --notes-file "$notes"
           fi
 
   screenshots:
@@ -134,12 +141,26 @@ jobs:
           # The first launch on a fresh simulator is slow, so warm it up.
           xcrun simctl launch "$UDID" com.vicstinger.tutti -demo intune
           sleep 20
-          for demo in intune flat drone metronome mixed; do
-            xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo "$demo"
-            sleep 9
-            xcrun simctl io "$UDID" screenshot "shots/$demo.png"
-            sips --resampleWidth 590 "shots/$demo.png" > /dev/null
+          # shoot NAME ARGUMENTS...  launches the app with the arguments and photographs it.
+          shoot() {
+            name="$1"
+            shift
+            xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti "$@"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            sips --resampleWidth 590 "shots/$name.png" > /dev/null
+          }
+          # Four screens in each of the six themes.
+          for theme in hall sheet stadium chalk pit school; do
+            for demo in intune drone metronome mixed; do
+              shoot "$theme-$demo" -demo "$demo" -theme "$theme"
+            done
           done
+          shoot hall-flat -demo flat -theme hall
+          # School Colors with a pair other than the default, and the picker itself.
+          shoot school-maroon-metronome -demo metronome -theme school -colors 6E1423,FFC629
+          shoot hall-picker -demo picker -theme hall
+          shoot school-picker -demo picker -theme school
 
       - name: Run the real audio code
         run: |

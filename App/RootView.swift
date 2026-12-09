@@ -8,6 +8,9 @@ struct RootView: View {
     @State private var showingSettings = false
 
     var body: some View {
+        @Bindable var app = app
+        let themes = ThemeStore.shared
+        let look = themes.look
         VStack(spacing: 0) {
             header
             Group {
@@ -20,14 +23,22 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             tabBar
         }
-        .foregroundStyle(Theme.ivory)
+        .foregroundStyle(look.text)
         .background { StageBackground() }
+        // A new theme redraws every screen from scratch. The sheets and the
+        // handlers below sit outside, so they carry on undisturbed.
+        .id(themes.key)
         .sheet(isPresented: $choosingInstrument) {
             InstrumentSheet().environment(app)
         }
         .sheet(isPresented: $showingSettings) {
             SettingsSheet().environment(app)
         }
+        .sheet(isPresented: $app.choosingTheme) {
+            ThemeSheet()
+        }
+        .tint(look.accent)
+        .preferredColorScheme(look.scheme)
         .onChange(of: app.tab, initial: true) { _, tab in
             app.tabChanged(to: tab)
         }
@@ -40,18 +51,17 @@ struct RootView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Text("Tutti")
-                .italic()
-                .font(.score(30, weight: .bold))
-                .foregroundStyle(Theme.brassSheen)
-            Spacer(minLength: 8)
+        HStack(spacing: 8) {
+            Wordmark()
+                .fixedSize()
+            Spacer(minLength: 6)
             if app.tab != .metronome {
                 Button {
                     choosingInstrument = true
                 } label: {
                     HStack(spacing: 6) {
                         Text(app.settings.instrument.name)
+                            .minimumScaleFactor(0.7)
                         Image(systemName: "chevron.down")
                             .font(.system(size: 11, weight: .bold))
                     }
@@ -60,54 +70,80 @@ struct RootView: View {
                 .accessibilityLabel("Instrument: \(app.settings.instrument.name)")
             }
             Button {
+                app.choosingTheme = true
+            } label: {
+                Image(systemName: "paintpalette")
+            }
+            .buttonStyle(PillStyle(narrow: true))
+            .accessibilityLabel("Theme")
+            Button {
                 showingSettings = true
             } label: {
                 Image(systemName: "slider.horizontal.3")
             }
-            .buttonStyle(PillStyle())
+            .buttonStyle(PillStyle(narrow: true))
             .accessibilityLabel("Settings")
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.vertical, 6)
     }
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
+        let look = Theme.look
+        return HStack(spacing: 0) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 Button {
                     app.tab = tab
                 } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 21, weight: .medium))
-                            .frame(height: 26)
-                            .overlay(alignment: .topTrailing) {
-                                if isSounding(tab) {
-                                    Circle()
-                                        .fill(Theme.limelight)
-                                        .frame(width: 7, height: 7)
-                                        .offset(x: 7)
-                                }
-                            }
-                        Text(tab.title)
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(app.tab == tab ? Theme.brass : Theme.ivory.opacity(0.45))
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 9)
-                    .padding(.bottom, 5)
-                    .contentShape(Rectangle())
+                    tabLabel(tab, look: look)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(app.tab == tab ? .isSelected : [])
             }
         }
         .overlay(alignment: .top) {
-            Rectangle()
-                .fill(Theme.brass.opacity(0.2))
-                .frame(height: 1)
+            TabEdge(look: look)
         }
-        .background(Theme.velvetDeep.opacity(0.75), ignoresSafeAreaEdges: .bottom)
+        .background(look.deep.opacity(0.82), ignoresSafeAreaEdges: .bottom)
+    }
+
+    private func tabLabel(_ tab: AppTab, look: Look) -> some View {
+        let selected = app.tab == tab
+        // Two of the themes put the chosen tab on a plate; chalk circles it.
+        let plated = selected && (look.id == .stadium || look.id == .school)
+        let circled = selected && look.id == .chalk
+        let quiet = look.text.opacity(0.5)
+        return VStack(spacing: 3) {
+            Image(systemName: tab.symbol)
+                .font(.system(size: 21, weight: .medium))
+                .foregroundStyle(plated ? look.onAccent : (selected ? look.accent : quiet))
+                .frame(width: 58, height: 28)
+                .background {
+                    if plated {
+                        Plate(role: .chosen, cut: look.pillCut, look: look)
+                    }
+                    if circled {
+                        MarkerShape(kind: .sketch)
+                            .stroke(look.accent, lineWidth: 1.5)
+                            .frame(width: 36, height: 36)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if isSounding(tab) {
+                        Circle()
+                            .fill(look.inTune)
+                            .frame(width: 7, height: 7)
+                    }
+                }
+            Text(tab.title)
+                .underline(selected && look.id == .sheet)
+                .font(look.label(12, weight: .semibold))
+        }
+        .foregroundStyle(selected ? look.accent : quiet)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 9)
+        .padding(.bottom, 5)
+        .contentShape(Rectangle())
     }
 
     /// A dot on the tab shows that something is still playing over there.

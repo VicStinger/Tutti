@@ -25,6 +25,7 @@ enum AppTab: String, CaseIterable {
 @Observable
 final class AppModel {
     var tab = AppTab.tuner
+    var choosingTheme = false
 
     let settings: AppSettings
     let audio: AudioController

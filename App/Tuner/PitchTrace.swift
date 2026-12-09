@@ -22,13 +22,24 @@ struct PitchTrace: View {
         let middle = height / 2
         let scale = (height / 2 - 4) / 50
 
+        if Theme.look.id == .sheet {
+            // The history is written on a staff.
+            var staff = Path()
+            for line in -2...2 {
+                let y = middle + Double(line) * (height / 2 - 4) / 2
+                staff.move(to: CGPoint(x: 0, y: y))
+                staff.addLine(to: CGPoint(x: width, y: y))
+            }
+            context.stroke(staff, with: .color(Theme.text.opacity(0.22)), lineWidth: 0.7)
+        }
+
         // The in-tune lane, five cents either side.
         context.fill(Path(CGRect(x: 0, y: middle - 5 * scale, width: width, height: 10 * scale)),
-                     with: .color(Theme.limelight.opacity(0.14)))
+                     with: .color(Theme.inTune.opacity(0.14)))
         var centre = Path()
         centre.move(to: CGPoint(x: 0, y: middle))
         centre.addLine(to: CGPoint(x: width, y: middle))
-        context.stroke(centre, with: .color(Theme.limelight.opacity(0.35)), lineWidth: 1)
+        context.stroke(centre, with: .color(Theme.inTune.opacity(0.4)), lineWidth: 1)
 
         var previous: (point: CGPoint, sample: TracePoint)?
         for sample in points {
@@ -46,7 +57,7 @@ struct PitchTrace: View {
                 var segment = Path()
                 segment.move(to: last.point)
                 segment.addLine(to: here)
-                let colour = abs(sample.cents) <= 5 ? Theme.limelight : (sample.cents < 0 ? Theme.flat : Theme.sharp)
+                let colour = abs(sample.cents) <= 5 ? Theme.inTune : (sample.cents < 0 ? Theme.flat : Theme.sharp)
                 context.stroke(segment, with: .color(colour), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
             previous = (here, sample)

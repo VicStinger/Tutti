@@ -53,9 +53,9 @@ struct TunerView: View {
             VStack(spacing: side * 0.025) {
                 Image(systemName: "mic.slash")
                     .font(.system(size: side * 0.07))
-                    .foregroundStyle(Theme.brass)
+                    .foregroundStyle(Theme.accent)
                 Text("The microphone is off")
-                    .font(.system(size: side * 0.036, weight: .medium))
+                    .font(Theme.label(side * 0.036, weight: .medium))
                     .multilineTextAlignment(.center)
                 Button("Turn it on") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -67,7 +67,7 @@ struct TunerView: View {
         case .failed(let message):
             VStack(spacing: side * 0.025) {
                 Text(message)
-                    .font(.system(size: side * 0.034))
+                    .font(Theme.label(side * 0.034))
                     .multilineTextAlignment(.center)
                 Button("Try again") { app.tuner.start() }
                     .buttonStyle(PillStyle(selected: true))
@@ -79,11 +79,11 @@ struct TunerView: View {
                 VStack(spacing: side * 0.03) {
                     Image(systemName: "tuningfork")
                         .font(.system(size: side * 0.11, weight: .light))
-                        .foregroundStyle(Theme.brass)
+                        .foregroundStyle(Theme.accent)
                     Text("Play a long tone")
                         .italic()
-                        .font(.score(side * 0.048))
-                        .foregroundStyle(Theme.ivorySoft)
+                        .font(Theme.display(side * 0.048))
+                        .foregroundStyle(Theme.textSoft)
                 }
             }
         }
@@ -101,9 +101,9 @@ struct TunerView: View {
         return VStack(spacing: side * 0.004) {
             NoteLabel(note: written, size: side * 0.2)
             Text(caption)
-                .font(.system(size: side * 0.042, weight: .medium))
+                .font(Theme.label(side * 0.042, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(Theme.ivorySoft)
+                .foregroundStyle(Theme.textSoft)
         }
         .opacity(app.tuner.live == nil ? 0.45 : 1)
     }
@@ -114,7 +114,7 @@ struct TunerView: View {
                 let cents = Int(abs(reading.cents).rounded())
                 let unit = cents == 1 ? "cent" : "cents"
                 if app.tuner.inTune {
-                    headline("In tune", colour: Theme.limelight)
+                    headline("In tune", colour: Theme.inTune)
                     detail("Hold it right there", reading: reading)
                 } else if reading.cents < 0 {
                     headline("\(cents) \(unit) flat", colour: Theme.flat)
@@ -124,10 +124,10 @@ struct TunerView: View {
                     detail(app.settings.instrument.sharpAdvice, reading: reading)
                 }
             } else {
-                headline(app.tuner.status == .listening ? "Listening" : " ", colour: Theme.ivory.opacity(0.4))
+                headline(app.tuner.status == .listening ? "Listening" : " ", colour: Theme.textSoft.opacity(0.8))
                 Text(app.settings.instrument.isTransposing ? "Notes are shown as written for you" : "Notes are shown in concert pitch")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.ivory.opacity(0.4))
+                    .font(Theme.label(15))
+                    .foregroundStyle(Theme.textSoft.opacity(0.8))
             }
         }
         .frame(maxWidth: .infinity, minHeight: 70)
@@ -135,7 +135,7 @@ struct TunerView: View {
 
     private func headline(_ text: String, colour: Color) -> some View {
         Text(text)
-            .font(.score(34, weight: .semibold))
+            .font(Theme.display(34, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(colour)
             .lineLimit(1)
@@ -145,12 +145,12 @@ struct TunerView: View {
     private func detail(_ advice: String, reading: TunerReading) -> some View {
         HStack(spacing: 16) {
             Text(advice)
-                .font(.system(size: 17, weight: .semibold))
+                .font(Theme.label(17, weight: .semibold))
             if app.settings.instrument.isTransposing {
                 Text(String(format: "%.1f Hz", reading.frequency))
-                    .font(.system(size: 15))
+                    .font(Theme.label(15))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.ivorySoft)
+                    .foregroundStyle(Theme.textSoft)
             }
         }
     }
