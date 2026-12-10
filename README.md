@@ -29,7 +29,33 @@ A tuner, drone and metronome for concert band. iPhone and iPad, iOS 17 or later.
 - 2/4, 3/4, 4/4, cut time, 3/8, 6/8, 9/8, 12/8, and 5 and 7 meters with their groupings.
 - Subdivisions, and a tap on any beat to accent or silence it.
 - A baton conducts the pattern, drawn from the band's side or the podium.
+- A speed builder: start slow and the tempo climbs a few beats every few bars, exactly on the bar line, until it reaches your goal.
 - Keeps going while you read music in another app or lock the screen.
+
+**Widgets**
+- *Tune-up notes*: the notes your band tunes to, written for your instrument. A B♭ clarinet sees C, G and B. Tap a note and the app opens with that pitch droning.
+- *Metronome tempos*: a few tempos to tap, each one starting the metronome. Write `80>120` for a speed builder.
+- Home screen (small and medium) and lock screen (circular, rectangular and inline). Both can wear any of the six themes.
+
+## Widgets and the speed builder
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-widgets.png" width="24%" alt="Tune-up and tempo widgets, home screen and lock screen sizes, in Concert Hall">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/sheet-widgets.png" width="24%" alt="The same widgets in Sheet Music">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-speed.png" width="24%" alt="Metronome with the speed builder climbing from 96 to 132">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-speedsheet.png" width="24%" alt="The speed builder settings">
+</p>
+
+To add a widget, touch and hold the home screen, tap the plus button and search for Tutti. Touch and hold the widget, then choose Edit Widget to pick your instrument, your tempos and its look. A widget cannot see the app's own settings, so each one keeps its own.
+
+The widgets open the app with a link, and you can use the same links from Shortcuts or a web page:
+
+| Link | What it does |
+| --- | --- |
+| `tutti://tuner` | Opens the tuner. |
+| `tutti://drone?pitch=10&octave=3` | Drones a note in concert pitch. `pitch` is 0 for C to 11 for B, so 10 is B♭. |
+| `tutti://metronome?bpm=96&meter=3/4` | Starts the metronome. |
+| `tutti://metronome?bpm=80&goal=120&step=4&every=4` | Starts a speed builder: from 80 to 120, 4 bpm more every 4 bars. |
 
 ## Themes
 
@@ -65,6 +91,8 @@ The IPA is not signed with an Apple developer certificate, so you sign it yourse
 
 With a free Apple ID the app stops opening after 7 days until you refresh or reinstall it.
 
+The widgets are an app extension inside the IPA. Leave app extensions switched on when you install it (in Sideloadly, don't tick "Remove app extensions"). On a free Apple ID the extension uses a second App ID, and free accounts only get a few, so if the install stops with an App ID message, remove an old sideloaded app or wait for the weekly limit to reset.
+
 ## Build it
 
 Open `Tutti.xcodeproj` in Xcode 16 or later, choose your team under Signing, and run.
@@ -72,8 +100,10 @@ Open `Tutti.xcodeproj` in Xcode 16 or later, choose your team under Signing, and
 Every push to `main` also builds on GitHub Actions: it runs the tests, publishes the IPA to a release, then opens the app in a simulator and saves the pictures above to the `screenshots` branch.
 
 ```
-Core/        pitch detection, metronome timing, drone and conducting maths
+Core/        pitch detection, metronome timing, speed builder, links, drone and conducting maths
 App/         the SwiftUI app and audio engine
+WidgetViews/ what the widgets draw (the app also shows them in its screenshot demos)
+Widgets/     the widget extension: settings, timelines and the bundle
 CoreTests/   tests for Core (swift test)
 ```
 
@@ -82,6 +112,8 @@ CoreTests/   tests for Core (swift test)
 Pitch is worked out on your device. Nothing is recorded, and the app has no network code. The microphone is only open while the tuner is on screen.
 
 ## Credits
+
+Made by [VicStinger](https://github.com/VicStinger), built with Claude, an AI model from Anthropic. The same credit is at the bottom of Settings in the app, and lives in `App/Credits.swift`.
 
 Music symbols are set in [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License ([copy](App/Fonts/Bravura-LICENSE.txt)).
 

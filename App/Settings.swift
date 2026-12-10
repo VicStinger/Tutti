@@ -28,6 +28,13 @@ final class AppSettings {
     var flash: Bool { didSet { store.set(flash, forKey: "flash") } }
     var conductorView: ConductorView { didSet { store.set(conductorView.rawValue, forKey: "conductorView") } }
 
+    /// The speed builder: from the tempo on the dial, every `rampBars` bars the
+    /// click moves `rampStep` beats per minute towards `rampGoal`.
+    var rampOn: Bool { didSet { store.set(rampOn, forKey: "rampOn") } }
+    var rampGoal: Double { didSet { store.set(rampGoal, forKey: "rampGoal") } }
+    var rampStep: Int { didSet { store.set(rampStep, forKey: "rampStep") } }
+    var rampBars: Int { didSet { store.set(rampBars, forKey: "rampBars") } }
+
     @ObservationIgnored private let store: UserDefaults
 
     init(store: UserDefaults = .standard) {
@@ -50,7 +57,8 @@ final class AppSettings {
         let meter = Meter.with(id: store.string(forKey: "meter") ?? Meter.common.id)
         let savedDivisions = store.object(forKey: "divisions") as? Int ?? 1
         let savedAccents = (store.array(forKey: "accents") as? [Int])?.compactMap(Accent.init(rawValue:)) ?? []
-        bpm = Tempo.clamp(store.object(forKey: "bpm") as? Double ?? 120)
+        let tempo = Tempo.clamp(store.object(forKey: "bpm") as? Double ?? 120)
+        bpm = tempo
         meterID = meter.id
         divisions = meter.divisionChoices.contains(savedDivisions) ? savedDivisions : 1
         accents = savedAccents.count == meter.beatCount ? savedAccents : meter.defaultAccents
@@ -58,12 +66,24 @@ final class AppSettings {
         haptics = store.object(forKey: "haptics") as? Bool ?? true
         flash = store.object(forKey: "flash") as? Bool ?? false
         conductorView = value("conductorView", ConductorView.section)
+
+        // Until the player picks a goal, it sits twenty beats above the dial.
+        let savedGoal: Double = store.object(forKey: "rampGoal") as? Double ?? (tempo + 20)
+        let savedStep: Int = store.object(forKey: "rampStep") as? Int ?? 4
+        let savedBars: Int = store.object(forKey: "rampBars") as? Int ?? 4
+        let saved = TempoRamp(goal: savedGoal, step: savedStep, every: savedBars)
+        rampOn = store.object(forKey: "rampOn") as? Bool ?? false
+        rampGoal = saved.goal
+        rampStep = saved.step
+        rampBars = saved.every
     }
 
     var instrument: Instrument { Instrument.with(id: instrumentID) }
     var meter: Meter { Meter.with(id: meterID) }
 
+    var ramp: TempoRamp { TempoRamp(goal: rampGoal, step: rampStep, every: rampBars) }
+
     var clickPattern: ClickPattern {
-        ClickPattern(bpm: bpm, meter: meter, divisions: divisions, accents: accents)
+        ClickPattern(bpm: bpm, meter: meter, divisions: divisions, accents: accents, ramp: rampOn ? ramp : nil)
     }
 }

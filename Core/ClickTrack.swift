@@ -12,12 +12,15 @@ public struct ClickPattern: Equatable, Sendable {
     /// Clicks per beat unit. See `Meter.divisionChoices`.
     public var divisions: Int
     public var accents: [Accent]
+    /// A speed builder. While it runs, `bpm` is where it starts from.
+    public var ramp: TempoRamp?
 
-    public init(bpm: Double, meter: Meter, divisions: Int, accents: [Accent]) {
+    public init(bpm: Double, meter: Meter, divisions: Int, accents: [Accent], ramp: TempoRamp? = nil) {
         self.bpm = bpm
         self.meter = meter
         self.divisions = divisions
         self.accents = accents
+        self.ramp = ramp
     }
 
     public func seconds(ofBeat index: Int) -> Double {
@@ -106,10 +109,16 @@ public struct ClickSequencer: Sendable {
     private var serial = -1
     private var untilTick = 0.0
     private var elapsedInBeat = 0.0
+    /// The tempo the player chose. A speed builder starts from it, and
+    /// `pattern.bpm` is whatever tempo is being played now.
+    private var base: Double
+    /// Whole bars played since the start, or since the tempo was last changed.
+    private var bars = 0
 
     public init(sampleRate: Double, pattern: ClickPattern) {
         self.sampleRate = sampleRate
         self.pattern = pattern
+        base = pattern.bpm
         bank = ClickSound.allCases.map { ClickSynth.levels(for: $0, sampleRate: sampleRate) }
     }
 
@@ -118,8 +127,12 @@ public struct ClickSequencer: Sendable {
     public mutating func start() {
         if let next = pending {
             pattern = next
+            base = next.bpm
             pending = nil
         }
+        // Every run begins at the tempo on the dial, even after a speed builder.
+        pattern.bpm = base
+        bars = 0
         running = true
         beat = 0
         tick = 0
@@ -134,17 +147,22 @@ public struct ClickSequencer: Sendable {
     }
 
     /// Tempo and accents apply at once; a new meter or subdivision waits for the next beat.
+    /// Changing the tempo or the speed builder starts the speed builder again from there.
     public mutating func update(_ new: ClickPattern) {
         guard running else {
             pattern = new
+            base = new.bpm
             pending = nil
             return
         }
-        if new.bpm != pattern.bpm {
+        if new.bpm != base || new.ramp != pattern.ramp {
             let ratio = pattern.bpm / new.bpm
             untilTick *= ratio
             elapsedInBeat *= ratio
+            base = new.bpm
+            bars = 0
             pattern.bpm = new.bpm
+            pattern.ramp = new.ramp
         }
         if new.meter == pattern.meter && new.divisions == pattern.divisions {
             pattern.accents = new.accents
@@ -188,11 +206,14 @@ public struct ClickSequencer: Sendable {
             var next = serial < 0 ? 0 : beat + 1
             if let waiting = pending {
                 if waiting.meter != pattern.meter { next = 0 }
+                let tempo = pattern.bpm
                 pattern = waiting
+                pattern.bpm = tempo
                 pending = nil
             }
             beat = next % max(1, pattern.meter.beatCount)
             serial += 1
+            if beat == 0 && serial > 0 { startBar() }
             tick = 0
             ticksInBeat = pattern.meter.clicks(inBeat: beat, divisions: pattern.divisions)
             elapsedInBeat = 0
@@ -206,6 +227,14 @@ public struct ClickSequencer: Sendable {
             }
         }
         untilTick += pattern.seconds(ofBeat: beat) * sampleRate / Double(max(1, ticksInBeat))
+    }
+
+    /// A speed builder changes tempo exactly on the bar line, to the sample.
+    private mutating func startBar() {
+        bars += 1
+        if let ramp = pattern.ramp {
+            pattern.bpm = ramp.tempo(from: base, afterBars: bars)
+        }
     }
 
     private mutating func trigger(level: Int) {

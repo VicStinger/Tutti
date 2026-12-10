@@ -2,7 +2,7 @@
 import UIKit
 
 extension AppModel {
-    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker` opens a
+    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|speed|speedsheet|credits|widgets` opens a
     /// scripted screen so CI can take screenshots without a microphone, and
     /// `-demo live` runs the real audio code and reports to the system log.
     /// `-theme sheet` picks the theme, `-colors 6E1423,FFC629` the school pair.
@@ -30,6 +30,7 @@ extension AppModel {
         settings.haptics = false
         settings.flash = false
         settings.conductorView = .section
+        settings.rampOn = false
 
         switch demo {
         case "intune":
@@ -62,6 +63,24 @@ extension AppModel {
             settings.accents = seven.defaultAccents
             settings.divisions = 2
             metronome.showDemo(beat: 1, fraction: 0.55)
+        case "speed":
+            setUpSpeedBuilderDemo()
+            metronome.showDemo(beat: 1, fraction: 0.4, tempo: 108)
+        case "speedsheet":
+            setUpSpeedBuilderDemo()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                self.editingSpeedBuilder = true
+            }
+        case "credits":
+            tab = .tuner
+            tuner.showDemo(midi: 58, cents: 0.8)
+            demoShowsCredits = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                self.showingSettings = true
+            }
+        case "widgets":
+            tab = .tuner
+            showingWidgetGallery = true
         case "picker":
             tab = .tuner
             tuner.showDemo(midi: 58, cents: 0.8)
@@ -73,6 +92,19 @@ extension AppModel {
         default:
             break
         }
+    }
+
+    private func setUpSpeedBuilderDemo() {
+        let meter = Meter.common
+        tab = .metronome
+        settings.bpm = 96
+        settings.meterID = meter.id
+        settings.accents = meter.defaultAccents
+        settings.divisions = 1
+        settings.rampGoal = 132
+        settings.rampStep = 4
+        settings.rampBars = 4
+        settings.rampOn = true
     }
 
     /// Starts the metronome, drone and microphone for real.

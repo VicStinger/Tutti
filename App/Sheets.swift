@@ -84,47 +84,54 @@ struct SettingsSheet: View {
     var body: some View {
         @Bindable var settings = app.settings
         NavigationStack {
-            Form {
-                Section("Tuning") {
-                    Stepper(value: $settings.a4, in: 415...466, step: 1) {
-                        Text("A = \(Int(settings.a4)) Hz")
-                    }
-                    Picker("Note names", selection: $settings.spelling) {
-                        Text("Band mix").tag(Spelling.band)
-                        Text("All flats").tag(Spelling.flats)
-                        Text("All sharps").tag(Spelling.sharps)
-                    }
-                }
-                .listRowBackground(Theme.surface)
-
-                Section {
-                    Picker("Sound", selection: $settings.sound) {
-                        ForEach(ClickSound.allCases, id: \.self) { sound in
-                            Text(sound.title).tag(sound)
+            ScrollViewReader { proxy in
+                Form {
+                    Section("Tuning") {
+                        Stepper(value: $settings.a4, in: 415...466, step: 1) {
+                            Text("A = \(Int(settings.a4)) Hz")
+                        }
+                        Picker("Note names", selection: $settings.spelling) {
+                            Text("Band mix").tag(Spelling.band)
+                            Text("All flats").tag(Spelling.flats)
+                            Text("All sharps").tag(Spelling.sharps)
                         }
                     }
-                    Toggle("Vibrate on each beat", isOn: $settings.haptics)
-                        .tint(Theme.look.switchTint)
-                    Toggle("Flash on each beat", isOn: $settings.flash)
-                        .tint(Theme.look.switchTint)
-                } header: {
-                    Text("Metronome")
-                } footer: {
-                    Text("Leave the flash off if flashing lights bother you or anyone nearby.")
-                }
-                .listRowBackground(Theme.surface)
+                    .listRowBackground(Theme.surface)
 
-                Section {
-                    Text("Pitch is worked out on your device. Nothing is recorded or sent anywhere.")
-                    Text("Music symbols are set in Bravura by Steinberg, under the SIL Open Font License.")
+                    Section {
+                        Picker("Sound", selection: $settings.sound) {
+                            ForEach(ClickSound.allCases, id: \.self) { sound in
+                                Text(sound.title).tag(sound)
+                            }
+                        }
+                        Toggle("Vibrate on each beat", isOn: $settings.haptics)
+                            .tint(Theme.look.switchTint)
+                        Toggle("Flash on each beat", isOn: $settings.flash)
+                            .tint(Theme.look.switchTint)
+                    } header: {
+                        Text("Metronome")
+                    } footer: {
+                        Text("Leave the flash off if flashing lights bother you or anyone nearby.")
+                    }
+                    .listRowBackground(Theme.surface)
+
+                    Section {
+                        Text("Pitch is worked out on your device. Nothing is recorded or sent anywhere.")
+                        Text("Music symbols are set in Bravura by Steinberg, under the SIL Open Font License.")
+                    }
+                    .font(Theme.label(13))
+                    .listRowBackground(Theme.surface)
+
+                    CreditsSection()
                 }
-                .font(Theme.label(13))
-                .listRowBackground(Theme.surface)
-            }
-            .themedPage("Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                .themedPage("Settings")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+                .onAppear {
+                    scrollForScreenshots(proxy)
                 }
             }
         }
@@ -137,5 +144,16 @@ struct SettingsSheet: View {
             app.tuner.calibrationChanged()
             app.drone.refresh()
         }
+    }
+
+    /// Debug builds only: a screenshot of the credits starts at the bottom of the list.
+    private func scrollForScreenshots(_ proxy: ScrollViewProxy) {
+        #if DEBUG
+        if app.demoShowsCredits {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                proxy.scrollTo("end", anchor: .bottom)
+            }
+        }
+        #endif
     }
 }

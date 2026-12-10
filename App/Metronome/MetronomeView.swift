@@ -10,7 +10,7 @@ struct MetronomeView: View {
                 HStack(spacing: 24) {
                     VStack(spacing: 8) {
                         stage
-                        viewToggle
+                        smallButtons
                     }
                     VStack(spacing: 14) {
                         tempo
@@ -27,7 +27,7 @@ struct MetronomeView: View {
                     tempo
                     ruler
                     stage
-                    viewToggle
+                    smallButtons
                     beats
                     meterRow
                     transport
@@ -49,7 +49,7 @@ struct MetronomeView: View {
 
     private var tempo: some View {
         VStack(spacing: 0) {
-            Text(app.metronome.failure ?? Tempo.marking(for: app.settings.bpm))
+            Text(app.metronome.failure ?? Tempo.marking(for: app.metronome.tempo))
                 .italic()
                 .font(Theme.display(20))
                 .foregroundStyle(Theme.accent)
@@ -61,7 +61,7 @@ struct MetronomeView: View {
                         .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
                     Text("=")
                         .font(Theme.display(30))
-                    Text("\(Int(app.settings.bpm))")
+                    Text("\(Int(app.metronome.tempo))")
                         .font(Theme.display(68, weight: .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -86,24 +86,54 @@ struct MetronomeView: View {
         }
         .buttonStyle(.plain)
         .buttonRepeatBehavior(.enabled)
+        .disabled(app.metronome.speedBuilderRunning)
+        .opacity(app.metronome.speedBuilderRunning ? 0.35 : 1)
         .accessibilityLabel(label)
     }
 
     private var ruler: some View {
-        TempoRuler(bpm: app.settings.bpm) { app.metronome.setBPM($0) }
+        TempoRuler(bpm: app.metronome.tempo) { app.metronome.setBPM($0) }
             .frame(height: 48)
+            .allowsHitTesting(!app.metronome.speedBuilderRunning)
     }
 
     private var stage: some View {
         ConductorStage(
             meter: app.settings.meter,
             accents: app.settings.accents,
-            bpm: app.settings.bpm,
+            bpm: app.metronome.tempo,
             mirrored: app.settings.conductorView == .section,
             running: app.metronome.isRunning,
             position: { app.metronome.currentPosition() }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var smallButtons: some View {
+        HStack(spacing: 22) {
+            viewToggle
+            speedBuilderButton
+        }
+    }
+
+    private var speedBuilderButton: some View {
+        let on = app.settings.rampOn
+        let start = Int(app.settings.bpm)
+        let goal = Int(app.settings.rampGoal)
+        let title: String = on ? "\(start) → \(goal)" : "Speed builder"
+        let spoken: String = on ? "Speed builder, on. From \(start) to \(goal)" : "Speed builder, off"
+        return Button {
+            app.editingSpeedBuilder = true
+        } label: {
+            Label(title, systemImage: "chart.line.uptrend.xyaxis")
+                .font(Theme.label(13, weight: .medium))
+                .foregroundStyle(on ? Theme.accent : Theme.textSoft)
+                .lineLimit(1)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
     }
 
     private var viewToggle: some View {
@@ -165,6 +195,8 @@ struct MetronomeView: View {
         HStack(spacing: 12) {
             Button("Tap tempo") { app.metronome.tap() }
                 .buttonStyle(StageButtonStyle(filled: false))
+                .disabled(app.metronome.speedBuilderRunning)
+                .opacity(app.metronome.speedBuilderRunning ? 0.4 : 1)
             Button {
                 app.metronome.toggle()
             } label: {
@@ -189,7 +221,9 @@ struct MetronomeView: View {
     private func flashStrength(at _: Date) -> Double {
         let position = app.metronome.currentPosition()
         guard position.running, position.serial >= 0 else { return 0 }
-        let seconds = position.fraction * app.settings.clickPattern.seconds(ofBeat: position.beat)
+        var timing = app.settings.clickPattern
+        timing.bpm = app.metronome.tempo
+        let seconds = position.fraction * timing.seconds(ofBeat: position.beat)
         let accents = app.settings.accents
         let accent = accents.indices.contains(position.beat) ? accents[position.beat] : .normal
         guard seconds < 0.12, accent != .mute else { return 0 }

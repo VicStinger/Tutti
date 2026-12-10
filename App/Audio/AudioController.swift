@@ -63,6 +63,11 @@ final class AudioController {
         }
     }
 
+    /// The tempo being played right now. It differs from the dial while a speed builder is climbing.
+    func clickTempo() -> Double {
+        state.withLockUnchecked { $0.clicks.pattern.bpm }
+    }
+
     func stopMetronome() {
         state.withLockUnchecked { state in
             state.clicks.stop()

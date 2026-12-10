@@ -7,6 +7,18 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<!-- tutti:// links, which the home screen and lock screen widgets use to open the right screen. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.vicstinger.tutti</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tutti</string>
+			</array>
+		</dict>
+	</array>
 	<!-- Velvet from the first frame, instead of a black flash. -->
 	<key>UILaunchScreen</key>
 	<dict>

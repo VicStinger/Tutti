@@ -12,8 +12,8 @@ on:
       runner:
         description: macOS runner image
         type: choice
-        default: macos-latest
-        options: [macos-latest, macos-15, macos-15-intel]
+        default: macos-15-intel
+        options: [macos-15-intel, macos-15, macos-latest]
 
 permissions:
   contents: write
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   ipa:
     name: Test and build IPA
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +55,10 @@ jobs:
           set -euo pipefail
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Tutti.app Payload/
-          # Ad-hoc signature only. Sideloadly, AltStore or SideStore re-sign it on install.
+          test -d Payload/Tutti.app/PlugIns/TuttiWidgets.appex || { echo "::error::The widget extension was not embedded in the app"; ls -R Payload/Tutti.app | head -40; exit 1; }
+          # Ad-hoc signatures only. Sideloadly, AltStore or SideStore re-sign it all on install.
+          # The widget extension is signed first, because the app's signature covers it.
+          codesign --force --sign - --timestamp=none Payload/Tutti.app/PlugIns/TuttiWidgets.appex
           codesign --force --sign - --timestamp=none Payload/Tutti.app
           zip -qry Tutti.ipa Payload
 
@@ -69,7 +72,27 @@ jobs:
           done
           codesign --verify --strict "$app"
           unzip -tq Tutti.ipa
-          summary="bundle=$(read_key CFBundleIdentifier) version=$(read_key CFBundleShortVersionString)"
+          # The widgets: a signed extension with the right bundle id, version and extension point.
+          widgets="$app/PlugIns/TuttiWidgets.appex"
+          read_widget_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$widgets/Info.plist"; }
+          for file in TuttiWidgets Info.plist; do
+            test -s "$widgets/$file" || { echo "::error::$file is missing from the widget extension"; exit 1; }
+          done
+          codesign --verify --strict "$widgets"
+          test "$(read_widget_key CFBundleIdentifier)" = "$(read_key CFBundleIdentifier).widgets" || { echo "::error::The widget bundle id is not the app's id plus .widgets"; exit 1; }
+          test "$(read_widget_key NSExtension:NSExtensionPointIdentifier)" = "com.apple.widgetkit-extension" || { echo "::error::The extension is not a widget"; exit 1; }
+          test "$(read_widget_key CFBundleShortVersionString)" = "$(read_key CFBundleShortVersionString)" || { echo "::error::The widget and the app have different versions"; exit 1; }
+          test "$(read_widget_key CFBundleVersion)" = "$(read_key CFBundleVersion)" || { echo "::error::The widget and the app have different build numbers"; exit 1; }
+          test "$(read_key CFBundleURLTypes:0:CFBundleURLSchemes:0)" = "tutti" || { echo "::error::The tutti:// link scheme is missing from the app"; exit 1; }
+          if [ -d "$widgets/Metadata.appintents" ]; then
+            widget_intents="found"
+          else
+            widget_intents="MISSING"
+            echo "::warning::The widget has no Metadata.appintents, so its settings may not show"
+          fi
+          echo "--- widget bundle ---"; ls "$widgets"
+          summary="widgets=$(read_widget_key CFBundleIdentifier) intents=$widget_intents"
+          summary="$summary bundle=$(read_key CFBundleIdentifier) version=$(read_key CFBundleShortVersionString)"
           summary="$summary minimumOS=$(read_key MinimumOSVersion) arch=$(lipo -archs "$app/Tutti")"
           summary="$summary background=$(read_key UIBackgroundModes:0) bytes=$(stat -f %z Tutti.ipa)"
           read_key NSMicrophoneUsageDescription > /dev/null
@@ -110,8 +133,8 @@ jobs:
   screenshots:
     name: Run in a simulator
     needs: ipa
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
-    timeout-minutes: 30
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -141,26 +164,47 @@ jobs:
           # The first launch on a fresh simulator is slow, so warm it up.
           xcrun simctl launch "$UDID" com.vicstinger.tutti -demo intune
           sleep 20
+          # snap NAME  photographs whatever is on screen.
+          snap() {
+            xcrun simctl io "$UDID" screenshot "shots/$1.png"
+            sips --resampleWidth 590 "shots/$1.png" > /dev/null
+          }
           # shoot NAME ARGUMENTS...  launches the app with the arguments and photographs it.
           shoot() {
             name="$1"
             shift
             xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti "$@"
             sleep 8
-            xcrun simctl io "$UDID" screenshot "shots/$name.png"
-            sips --resampleWidth 590 "shots/$name.png" > /dev/null
+            snap "$name"
           }
-          # Four screens in each of the six themes.
+          # The widgets, drawn by the widget views themselves, in every theme.
           for theme in hall sheet stadium chalk pit school; do
-            for demo in intune drone metronome mixed; do
-              shoot "$theme-$demo" -demo "$demo" -theme "$theme"
-            done
+            shoot "$theme-widgets" -demo widgets -theme "$theme"
           done
-          shoot hall-flat -demo flat -theme hall
-          # School Colors with a pair other than the default, and the picker itself.
-          shoot school-maroon-metronome -demo metronome -theme school -colors 6E1423,FFC629
-          shoot hall-picker -demo picker -theme hall
-          shoot school-picker -demo picker -theme school
+          # The metronome has new buttons, so see it in every theme.
+          for theme in hall sheet stadium chalk pit school; do
+            shoot "$theme-metronome" -demo metronome -theme "$theme"
+          done
+          # The speed builder, running and as a sheet, and the credits in Settings.
+          for theme in hall sheet school; do
+            shoot "$theme-speed" -demo speed -theme "$theme"
+          done
+          for theme in hall sheet; do
+            shoot "$theme-speedsheet" -demo speedsheet -theme "$theme"
+            shoot "$theme-credits" -demo credits -theme "$theme"
+          done
+          # Screens that did not change, once, to see nothing broke.
+          shoot hall-intune -demo intune -theme hall
+          shoot hall-drone -demo drone -theme hall
+          # A link, as the widgets send it: the app opens on the metronome and starts the speed builder.
+          xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo intune -theme hall
+          sleep 6
+          xcrun simctl openurl "$UDID" "tutti://metronome?bpm=96&meter=3/4&goal=120&step=4&every=4"
+          sleep 5
+          snap link-metronome
+          xcrun simctl openurl "$UDID" "tutti://drone?pitch=10&octave=3"
+          sleep 4
+          snap link-drone
 
       - name: Run the real audio code
         run: |

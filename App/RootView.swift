@@ -4,8 +4,6 @@ import UIKit
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
-    @State private var choosingInstrument = false
-    @State private var showingSettings = false
 
     var body: some View {
         @Bindable var app = app
@@ -28,15 +26,23 @@ struct RootView: View {
         // A new theme redraws every screen from scratch. The sheets and the
         // handlers below sit outside, so they carry on undisturbed.
         .id(themes.key)
-        .sheet(isPresented: $choosingInstrument) {
+        .sheet(isPresented: $app.choosingInstrument) {
             InstrumentSheet().environment(app)
         }
-        .sheet(isPresented: $showingSettings) {
+        .sheet(isPresented: $app.showingSettings) {
             SettingsSheet().environment(app)
+        }
+        .sheet(isPresented: $app.editingSpeedBuilder) {
+            SpeedBuilderSheet().environment(app)
         }
         .sheet(isPresented: $app.choosingTheme) {
             ThemeSheet()
         }
+        #if DEBUG
+        .fullScreenCover(isPresented: $app.showingWidgetGallery) {
+            WidgetGallery()
+        }
+        #endif
         .tint(look.accent)
         .preferredColorScheme(look.scheme)
         .onChange(of: app.tab, initial: true) { _, tab in
@@ -44,6 +50,9 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             app.scenePhaseChanged(to: phase)
+        }
+        .onOpenURL { url in
+            if let link = DeepLink(url: url) { app.open(link) }
         }
         .onChange(of: app.keepsScreenAwake, initial: true) { _, awake in
             UIApplication.shared.isIdleTimerDisabled = awake
@@ -57,7 +66,7 @@ struct RootView: View {
             Spacer(minLength: 6)
             if app.tab != .metronome {
                 Button {
-                    choosingInstrument = true
+                    app.choosingInstrument = true
                 } label: {
                     HStack(spacing: 6) {
                         Text(app.settings.instrument.name)
@@ -77,7 +86,7 @@ struct RootView: View {
             .buttonStyle(PillStyle(narrow: true))
             .accessibilityLabel("Theme")
             Button {
-                showingSettings = true
+                app.showingSettings = true
             } label: {
                 Image(systemName: "slider.horizontal.3")
             }

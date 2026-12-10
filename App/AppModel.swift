@@ -26,6 +26,12 @@ enum AppTab: String, CaseIterable {
 final class AppModel {
     var tab = AppTab.tuner
     var choosingTheme = false
+    var choosingInstrument = false
+    var showingSettings = false
+    var editingSpeedBuilder = false
+    /// Only set by the screenshot demos in debug builds.
+    var showingWidgetGallery = false
+    var demoShowsCredits = false
 
     let settings: AppSettings
     let audio: AudioController
@@ -75,6 +81,24 @@ final class AppModel {
         case .active: resumeTuner()
         case .background: tuner.stop()
         default: break
+        }
+    }
+
+    /// A widget, or any link that starts with `tutti://`, opened the app.
+    func open(_ link: DeepLink) {
+        choosingTheme = false
+        choosingInstrument = false
+        showingSettings = false
+        editingSpeedBuilder = false
+        switch link {
+        case .tuner:
+            tab = .tuner
+        case let .drone(pitchClass, octave):
+            tab = .drone
+            drone.tune(to: pitchClass, octave: octave)
+        case let .metronome(bpm, meterID, ramp):
+            tab = .metronome
+            metronome.open(bpm: bpm, meterID: meterID, ramp: ramp)
         }
     }
 
