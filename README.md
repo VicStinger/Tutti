@@ -59,7 +59,7 @@ The widgets open the app with a link, and you can use the same links from Shortc
 
 ## Themes
 
-Tap the paint palette at the top of any screen to change the look. A theme changes much more than the colors: the typeface, the shape of the buttons, the scenery, the strobe disc, the chord figure and the conductor's baton.
+Tap the paint palette at the top of any screen to change the look. A theme changes much more than the colors: the interface, the shape of the buttons, the scenery, the strobe disc, the chord figure and the conductor's baton.
 
 <p>
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/sheet-metronome.png" width="32%" alt="Sheet Music theme, with a conductor's red and blue pencil for a baton">
