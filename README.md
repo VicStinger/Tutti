@@ -86,7 +86,7 @@ Tap the paint palette at the top of any screen to change the look. A theme chang
 The IPA is not signed with an Apple developer certificate, so you sign it yourself when you install it.
 
 1. Download `Tutti.ipa` from the [latest release](https://github.com/VicStinger/Tutti/releases/latest).
-2. Install it with [Sideloadly](https://sideloadly.io), [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) using your Apple ID.
+2. Install it with [Sideloadly](https://sideloadly.io), [AltStore](https://altstore.io), [SideStore](https://sidestore.io) or [Baristore] (https://github.com/barismd/BariStore) using your Apple ID.
 3. On the phone, turn on **Settings > Privacy & Security > Developer Mode**, and if asked, trust your Apple ID under **Settings > General > VPN & Device Management**.
 
 With a free Apple ID the app stops opening after 7 days until you refresh or reinstall it.
