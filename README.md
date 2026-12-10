@@ -116,5 +116,3 @@ Pitch is worked out on your device. Nothing is recorded, and the app has no netw
 Made by [VicStinger](https://github.com/VicStinger), built with Claude, an AI model from Anthropic. The same credit is at the bottom of Settings in the app, and lives in `App/Credits.swift`.
 
 Music symbols are set in [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License ([copy](App/Fonts/Bravura-LICENSE.txt)).
-
-# Vibecoded
