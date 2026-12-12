@@ -2,7 +2,8 @@ name: Build IPA
 
 # Tests the tuner and metronome logic and builds Tutti.ipa. A push to main also attaches
 # the IPA to a release. A push to a dev/ branch only checks that it builds. Either way the
-# app is run in a simulator and photographed, on a branch of its own.
+# app is run in three simulators side by side, which photograph its screens between them
+# onto a branch of its own.
 
 on:
   push:
@@ -136,6 +137,11 @@ jobs:
     name: Run in a simulator
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 60
+    strategy:
+      # One simulator that falls over must not stop the other two.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
 
@@ -171,101 +177,19 @@ jobs:
 
       - name: Photograph each screen
         timeout-minutes: 40
-        run: |
-          set -euo pipefail
-          mkdir shots
-          started=$(date +%s)
-          # One launch. After that each screen is asked for by writing a line into the app's
-          # Documents folder, which the demo build reads: NUMBER SCREEN THEME [COLORS].
-          xcrun simctl launch "$UDID" com.vicstinger.tutti -demo watch
-          # The first launch on a fresh simulator is slow.
-          sleep 25
-          container=$(xcrun simctl get_app_container "$UDID" com.vicstinger.tutti data)
-          mkdir -p "$container/Documents"
-          rm -f "$container/Documents/demo.txt" "$container/Documents/ack.txt"
-          serial=0
-          stuck=0
-          # show NAME SCREEN THEME [COLORS]  asks the running app for a screen, waits until the app
-          # says it is there, and photographs it. The log of how long each took is kept with the pictures.
-          show() {
-            local name="$1" screen="$2" theme="$3" colors="${4:-}"
-            if [ $(( $(date +%s) - started )) -gt 2100 ] || [ "$stuck" -ge 3 ]; then
-              echo "$name skipped" | tee -a shots/log.txt
-              return 0
-            fi
-            serial=$((serial + 1))
-            echo "$serial $screen $theme $colors" > "$container/Documents/demo.txt"
-            local waited=0
-            while [ "$(cat "$container/Documents/ack.txt" 2>/dev/null || true)" != "$serial" ] && [ "$waited" -lt 150 ]; do
-              sleep 1
-              waited=$((waited + 1))
-            done
-            if [ "$waited" -ge 150 ]; then stuck=$((stuck + 1)); else stuck=0; fi
-            sleep 2
-            if xcrun simctl io "$UDID" screenshot "shots/$name.png"; then
-              sips --resampleWidth 590 "shots/$name.png" > /dev/null
-            else
-              echo "the screenshot of $name failed" | tee -a shots/log.txt
-            fi
-            echo "$(( $(date +%s) - started ))s in, waited ${waited}s for the app: $name" | tee -a shots/log.txt
-          }
-          seasonal="valentine stpatrick easter july4 halloween christmas winter spring summer autumn"
-          band="hall sheet stadium chalk pit school"
-          # The new themes first: the tuner, the metronome and the drone in each.
-          for theme in $seasonal; do
-            show "$theme-intune" intune "$theme"
-            show "$theme-metronome" metronome "$theme"
-            show "$theme-drone" drone "$theme"
-          done
-          # The picker, with its Band and Seasonal sections, in a band theme and a seasonal one.
-          show hall-picker picker hall
-          show hall-picker-holidays pickerholidays hall
-          show hall-picker-seasons pickerseasons hall
-          show christmas-picker-holidays pickerholidays christmas
-          show spring-picker-seasons pickerseasons spring
-          # The widgets, drawn by the widget views themselves.
-          for theme in $seasonal hall sheet school; do
-            show "$theme-widgets" widgets "$theme"
-          done
-          # The band themes, to see that nothing changed for them.
-          for theme in $band; do
-            show "$theme-intune" intune "$theme"
-            show "$theme-metronome" metronome "$theme"
-          done
-          show hall-flat flat hall
-          show hall-drone drone hall
-          show school-maroon-intune intune school 6E1423,FFC629
-          show school-maroon-metronome metronome school 6E1423,FFC629
-          show school-picker picker school 6E1423,FFC629
-          # The speed builder, running and as a sheet, and the credits in Settings.
-          show hall-speed speed hall
-          show sheet-speed speed sheet
-          show hall-speedsheet speedsheet hall
-          show winter-credits credits winter
-          show hall-credits credits hall
-          # The links the widgets send, opened the way the app opens them.
-          show link-metronome linkmetronome hall
-          show link-drone linkdrone hall
+        # Each of the three simulators takes every third screen of the list in the script.
+        run: bash .github/scripts/photograph.sh ${{ strategy.job-index }} ${{ strategy.job-total }}
 
-      - name: Save screenshots to a branch
+      - name: Hand the pictures on
         if: always() && hashFiles('shots/*.png') != ''
-        timeout-minutes: 8
-        run: |
-          set -euo pipefail
-          # main keeps its pictures apart from those of a branch still being worked on.
-          branch=screenshots
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then branch=screenshots-dev; fi
-          mv shots "$RUNNER_TEMP/shots"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q --orphan "$branch"
-          git rm -rq --cached .
-          cp "$RUNNER_TEMP"/shots/* .
-          git add -f -- *.png log.txt
-          git commit -qm "Screenshots from ${GITHUB_SHA::7}"
-          git push -qf origin "$branch"
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.shard }}
+          path: shots
+          retention-days: 3
 
       - name: Run the real audio code
+        if: matrix.shard == 0
         timeout-minutes: 4
         continue-on-error: true
         run: |
@@ -291,3 +215,38 @@ jobs:
       - name: Explain what failed
         if: failure()
         run: python3 .github/scripts/annotate_errors.py simbuild.log
+
+  save-screenshots:
+    name: Save the screenshots
+    needs: screenshots
+    # Whatever was photographed is kept, even if a simulator fell over.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect the pictures from the simulators
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: shots-*
+          merge-multiple: true
+          path: shots
+
+      - name: Save screenshots to a branch
+        if: hashFiles('shots/*.png') != ''
+        run: |
+          set -euo pipefail
+          # main keeps its pictures apart from those of a branch still being worked on.
+          branch=screenshots
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then branch=screenshots-dev; fi
+          mv shots "$RUNNER_TEMP/shots"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan "$branch"
+          git rm -rq --cached .
+          cp "$RUNNER_TEMP"/shots/* .
+          git add -f -- *.png log-*.txt
+          git commit -qm "Screenshots from ${GITHUB_SHA::7}"
+          git push -qf origin "$branch"

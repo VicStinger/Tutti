@@ -163,11 +163,11 @@ enum SeasonalScenery {
                   tilt: 0.8)
 
         let base: Double = r.h * 0.97
-        let trees: [(Double, Double)] = [(0.05, 120), (0.2, 90), (0.34, 70), (0.64, 80), (0.78, 105), (0.88, 190)]
+        let trees: [(Double, Double)] = [(0.05, 120), (0.2, 90), (0.34, 70), (0.64, 80), (0.78, 105), (0.88, 145)]
         for tree in trees {
             r.pine(x: r.w * tree.0, base: base, height: tree.1, colour: night, snow: Color.white.opacity(0.8))
         }
-        dress(r, x: r.w * 0.88, base: base, height: 190)
+        dress(r, x: r.w * 0.88, base: base, height: 145)
         r.hills(top: 0.975, rise: 5, length: 50, phase: 0.2, colour: Color.white.opacity(0.92))
 
         let bulbs: [Color] = [look.trim, look.accent, look.second, Color.white]
@@ -226,9 +226,10 @@ enum SeasonalScenery {
                   colours: [look.trim, Color.white, look.second], opacity: 0.8...1.0, detail: Color(hex: 0xFFB703))
 
         // A branch of blossom across the top.
-        let start = CGPoint(x: r.w + 12 * r.s, y: r.h * 0.015)
-        let end = CGPoint(x: r.w * 0.5, y: r.h * 0.05)
-        let bend = CGPoint(x: r.w * 0.8, y: r.h * 0.075)
+        // It stays above the clock and the battery: the status bar is drawn over it.
+        let start = CGPoint(x: r.w + 12 * r.s, y: -2 * r.s)
+        let end = CGPoint(x: r.w * 0.5, y: r.h * 0.016)
+        let bend = CGPoint(x: r.w * 0.8, y: r.h * 0.026)
         var branch = Path()
         branch.move(to: start)
         branch.addQuadCurve(to: end, control: bend)
@@ -238,9 +239,9 @@ enum SeasonalScenery {
         for k in 0..<11 {
             let spot = r.along(start, bend, end, 0.06 + Double(k) / 11 * 0.92)
             let x: Double = Double(spot.x) + dice.between(-6, 6) * r.s
-            let y: Double = Double(spot.y) + dice.between(-14, 16) * r.s
+            let y: Double = Double(spot.y) + dice.between(-6, 8) * r.s
             let colour: Color = k % 3 == 0 ? Color.white : look.trim
-            r.context.stamp(.flower, at: CGPoint(x: x, y: y), size: dice.between(13, 24) * r.s,
+            r.context.stamp(.flower, at: CGPoint(x: x, y: y), size: dice.between(11, 19) * r.s,
                             turn: dice.between(-0.6, 0.6), colour: colour, detail: Color(hex: 0xFFB703))
         }
     }
@@ -253,7 +254,7 @@ enum SeasonalScenery {
         r.sky([(look.deep, 0), (look.backdrop, 0.45), (look.lit, 0.84), (look.lit, 1)])
         r.specks(count: 40, seed: 101, size: 1...2.2, ys: 0...0.4, colour: Color.white, opacity: 0.1...0.5)
 
-        let sun = CGPoint(x: r.w * 0.34, y: horizon)
+        let sun = CGPoint(x: r.w * 0.5, y: horizon)
         r.orb(at: sun, radius: 48 * r.s, colour: Color(hex: 0xFFD27A), halo: look.accent, haloStrength: 0.42)
 
         // The sea covers the lower half of the sun.
@@ -294,7 +295,7 @@ enum SeasonalScenery {
         let earth = Color(hex: 0x120A05)
         r.sky([(look.deep, 0), (look.backdrop, 0.55), (look.lit, 1)])
         r.specks(count: 24, seed: 91, size: 1...2, ys: 0...0.5, colour: look.text, opacity: 0.12...0.4)
-        r.orb(at: CGPoint(x: r.w * 0.3, y: r.h * 0.88), radius: 62 * r.s, colour: Color(hex: 0xF2B04A),
+        r.orb(at: CGPoint(x: r.w * 0.48, y: r.h * 0.88), radius: 62 * r.s, colour: Color(hex: 0xF2B04A),
               halo: Color(hex: 0xE8832A), haloStrength: 0.34)
         r.hills(top: 0.9, rise: 12, length: 90, phase: 2.0, colour: earth)
         r.bareTree(base: CGPoint(x: r.w * 0.88, y: r.h * 0.9 + 4 * r.s), height: 200, colour: earth, seed: 92)

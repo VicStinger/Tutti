@@ -177,8 +177,8 @@ private struct Sky {
     func lights(_ colours: [Color], wire: Color) {
         guard !colours.isEmpty else { return }
         let span: Double = 60
-        let top: Double = 4
-        let sag: Double = 20
+        let top: Double = 3
+        let sag: Double = 9
         var cable = Path()
         var start: Double = 0
         var bulb = 0
@@ -193,11 +193,11 @@ private struct Sky {
                 let px: Double = u * u * start + 2 * u * t * mid + t * t * end
                 let py: Double = u * u * top + 2 * u * t * sag + t * t * top
                 let colour: Color = colours[bulb % colours.count]
-                let spot = CGPoint(x: px, y: py + 5)
+                let spot = CGPoint(x: px, y: py + 4)
                 let halo = Gradient(colors: [colour.opacity(0.5), colour.opacity(0)])
-                context.fill(Path(ellipseIn: CGRect(x: px - 9, y: py - 4, width: 18, height: 18)),
-                             with: .radialGradient(halo, center: spot, startRadius: 0, endRadius: 9))
-                context.fill(Path(ellipseIn: CGRect(x: px - 2.6, y: py + 0.5, width: 5.2, height: 7.5)),
+                context.fill(Path(ellipseIn: CGRect(x: px - 8, y: py - 4, width: 16, height: 16)),
+                             with: .radialGradient(halo, center: spot, startRadius: 0, endRadius: 8))
+                context.fill(Path(ellipseIn: CGRect(x: px - 2.4, y: py + 0.5, width: 4.8, height: 6.5)),
                              with: .color(colour))
                 bulb += 1
             }

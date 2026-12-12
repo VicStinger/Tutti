@@ -114,7 +114,8 @@ extension AppModel {
             after(1) { self.showingSettings = true }
         case "widgets":
             tab = .tuner
-            after(0.6) { self.showingWidgetGallery = true }
+            // After the one before has finished going away: a cover asked for too soon is dropped.
+            after(1.4) { self.showingWidgetGallery = true }
         case "picker", "pickerholidays", "pickerseasons":
             tab = .tuner
             tuner.showDemo(midi: 58, cents: 0.8)
@@ -162,7 +163,7 @@ extension AppModel {
             self.showDemo(words[1], theme: words[2], colours: colours, reset: true)
             // Sheets open after a second and the picker scrolls a moment later, so this waits for them.
             let serial = words[0]
-            self.after(2.8) { DemoFlags.acknowledge(serial, in: folder) }
+            self.after(words[1] == "widgets" ? 3.6 : 2.8) { DemoFlags.acknowledge(serial, in: folder) }
         }
     }
 
