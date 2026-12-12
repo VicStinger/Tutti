@@ -123,44 +123,16 @@ struct Look {
     // MARK: Type
 
     /// Every typeface the themes ask the system for by name.
-    static let fontNames = [
-        "Baskerville", "Baskerville-SemiBold", "Baskerville-BoldItalic",
-        "AvenirNextCondensed-Heavy", "AvenirNextCondensed-HeavyItalic",
-        "AvenirNextCondensed-Bold", "AvenirNextCondensed-DemiBold",
-        "ChalkboardSE-Regular", "ChalkboardSE-Bold", "Chalkduster",
-        "DINAlternate-Bold", "Rockwell-Regular", "Rockwell-Bold",
-    ]
-
-    private func isStrong(_ weight: Font.Weight) -> Bool {
-        weight == .semibold || weight == .bold || weight == .heavy
-    }
+    static let fontNames = Typeface.names
 
     /// Titles, note names and numbers: whatever would be engraved on a part.
     func display(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        switch id {
-        case .hall: return .system(size: size, weight: weight, design: .serif)
-        case .sheet:
-            return .custom(isStrong(weight) ? "Baskerville-SemiBold" : "Baskerville", fixedSize: size * 1.06)
-        case .stadium: return .custom("AvenirNextCondensed-Heavy", fixedSize: size * 1.08)
-        case .chalk: return .custom("ChalkboardSE-Bold", fixedSize: size)
-        case .pit: return .custom("DINAlternate-Bold", fixedSize: size * 1.02)
-        case .school: return .custom("Rockwell-Bold", fixedSize: size)
-        }
+        Typeface.display(id, size, weight: weight)
     }
 
     /// Buttons, labels and explanations.
     func label(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        let strong = isStrong(weight)
-        switch id {
-        case .hall: return .system(size: size, weight: weight)
-        case .sheet: return .custom(strong ? "Baskerville-SemiBold" : "Baskerville", fixedSize: size * 1.1)
-        case .stadium:
-            let name = strong ? "AvenirNextCondensed-Bold" : "AvenirNextCondensed-DemiBold"
-            return .custom(name, fixedSize: size * 1.12)
-        case .chalk: return .custom(strong ? "ChalkboardSE-Bold" : "ChalkboardSE-Regular", fixedSize: size)
-        case .pit: return .custom("DINAlternate-Bold", fixedSize: size)
-        case .school: return .custom(strong ? "Rockwell-Bold" : "Rockwell-Regular", fixedSize: size)
-        }
+        Typeface.label(id, size, weight: weight)
     }
 
     // MARK: Shapes
@@ -173,18 +145,47 @@ struct Look {
         case .chalk: return .sketch
         case .pit: return .round(8)
         case .school: return .chamfer
+        case .valentine: return .scallop
+        case .stpatrick: return .round(10)
+        case .easter: return .round(100)
+        case .july4: return .round(3)
+        case .halloween: return .tombstone
+        case .christmas: return .tag
+        case .winter: return .round(16)
+        case .spring: return .round(12)
+        case .summer: return .round(100)
+        case .autumn: return .round(7)
         }
     }
 
-    var buttonCut: ControlShape.Cut { id == .hall ? .round(18) : pillCut }
-    var tileCut: ControlShape.Cut { id == .hall ? .round(14) : pillCut }
+    var buttonCut: ControlShape.Cut {
+        switch id {
+        case .hall: return .round(18)
+        case .easter: return .round(26)
+        default: return pillCut
+        }
+    }
+
+    var tileCut: ControlShape.Cut {
+        switch id {
+        case .hall: return .round(14)
+        case .easter, .summer: return .round(16)
+        default: return pillCut
+        }
+    }
 
     var barCut: ControlShape.Cut {
         switch id {
         case .hall: return .round(7)
         case .sheet: return .round(1)
         case .pit: return .round(4)
-        default: return pillCut
+        case .stadium, .chalk, .school: return pillCut
+        case .valentine, .winter: return .round(8)
+        case .stpatrick, .halloween: return .round(4)
+        case .easter, .summer: return .round(10)
+        case .july4, .autumn: return .round(2)
+        case .christmas: return .round(5)
+        case .spring: return .round(6)
         }
     }
 
@@ -194,6 +195,46 @@ struct Look {
         case .sheet: return .box
         case .chalk: return .sketch
         case .school: return .shield
+        case .valentine: return .glyph(.heart)
+        case .stpatrick: return .glyph(.coin)
+        case .easter: return .glyph(.egg)
+        case .july4: return .glyph(.star)
+        case .halloween: return .glyph(.pumpkin)
+        case .christmas: return .glyph(.bauble)
+        case .winter: return .glyph(.hexagon)
+        case .spring: return .glyph(.flower)
+        case .summer: return .glyph(.sun)
+        case .autumn: return .glyph(.leaf)
+        }
+    }
+
+    /// How large the number inside a marker is, against the marker's radius.
+    var markerTextScale: Double {
+        switch markerKind {
+        case .glyph(let glyph):
+            switch glyph {
+            case .heart: return 0.82
+            case .star: return 0.74
+            case .egg, .pumpkin, .bauble, .leaf: return 0.88
+            case .flower, .sun: return 0.9
+            default: return 0.95
+            }
+        default: return 1
+        }
+    }
+
+    /// How far down from the middle of a marker the number sits, against its width.
+    var markerTextShift: Double {
+        switch markerKind {
+        case .glyph(let glyph):
+            switch glyph {
+            case .bauble: return 0.1
+            case .pumpkin: return 0.07
+            case .egg, .star: return 0.04
+            case .heart: return -0.02
+            default: return 0
+            }
+        default: return 0
         }
     }
 
@@ -205,6 +246,10 @@ struct Look {
         case .chalk: return text.opacity(0.85)
         case .pit: return accentDeep
         case .school: return accent
+        case .valentine, .winter, .autumn, .stpatrick: return accent.opacity(0.75)
+        case .easter, .spring: return accent.opacity(0.6)
+        case .july4: return Color.white
+        case .halloween, .christmas, .summer: return accent.opacity(0.85)
         }
     }
 
@@ -215,6 +260,10 @@ struct Look {
         case .stadium: return 2.5
         case .chalk: return 1.8
         case .school: return 2
+        case .valentine, .easter, .winter, .spring, .autumn: return 1.6
+        case .halloween, .christmas, .summer: return 1.8
+        case .stpatrick: return 2
+        case .july4: return 2.2
         }
     }
 
@@ -228,6 +277,12 @@ struct Look {
         case .chalk: return text.opacity(0.05)
         case .pit: return surface
         case .school: return text.opacity(0.1)
+        case .valentine, .easter, .winter, .spring: return well.opacity(0.78)
+        case .stpatrick: return well.opacity(0.7)
+        case .july4: return well.opacity(0.6)
+        case .halloween: return well.opacity(0.7)
+        case .christmas, .autumn: return text.opacity(0.07)
+        case .summer: return text.opacity(0.08)
         }
     }
 
@@ -239,6 +294,14 @@ struct Look {
         case .chalk: return text.opacity(0.7)
         case .pit: return accentDeep.opacity(0.8)
         case .school: return accent.opacity(0.75)
+        case .valentine: return accent.opacity(0.55)
+        case .stpatrick, .spring: return accent.opacity(0.6)
+        case .easter: return accent.opacity(0.5)
+        case .july4: return Color.white.opacity(0.75)
+        case .halloween: return accent.opacity(0.7)
+        case .christmas, .summer: return accent.opacity(0.6)
+        case .winter: return accent.opacity(0.4)
+        case .autumn: return accent.opacity(0.55)
         }
     }
 
@@ -248,6 +311,11 @@ struct Look {
         case .sheet: return 1.2
         case .chalk: return 1.6
         case .stadium, .school: return 2
+        case .valentine: return 1.4
+        case .stpatrick, .easter, .christmas, .summer, .autumn, .spring: return 1.5
+        case .july4: return 2
+        case .halloween: return 1.6
+        case .winter: return 1.2
         }
     }
 
@@ -258,6 +326,9 @@ struct Look {
         case .hall: colours = [accentLight, accent, accentDeep, accent]
         case .stadium, .school: colours = [accentLight, accent, accent]
         case .sheet, .chalk, .pit: colours = [accent, accent]
+        case .valentine, .stpatrick, .easter, .july4, .halloween, .christmas,
+             .winter, .spring, .summer, .autumn:
+            colours = [accentLight, accent, accent]
         }
         let diagonal = id == .hall
         return LinearGradient(colors: colours,

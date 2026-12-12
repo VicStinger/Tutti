@@ -29,6 +29,29 @@ final class PaletteTests: XCTestCase {
         }
     }
 
+    /// The lamp changes colour when a note settles, so "in tune" must not look like the house colour.
+    func testInTuneNeverLooksLikeTheHouseColour() {
+        func distance(_ a: RGB, _ b: RGB) -> Double {
+            let r = (a.red - b.red) * 255
+            let g = (a.green - b.green) * 255
+            let b2 = (a.blue - b.blue) * 255
+            return (r * r + g * g + b2 * b2).squareRoot()
+        }
+        for theme in ThemeID.allCases {
+            let palette = Palette.of(theme)
+            XCTAssertGreaterThan(distance(palette.inTune, palette.accent), 80, theme.name)
+        }
+    }
+
+    func testSeasonalThemesDifferFromEachOther() {
+        let backdrops = ThemeID.allCases.map { Palette.of($0).backdrop }
+        XCTAssertEqual(Set(backdrops).count, backdrops.count)
+        // The seasonal section has both light and dark rooms.
+        let seasonal = ThemeID.allCases.filter(\.isSeasonal).map { Palette.of($0).isLight }
+        XCTAssertTrue(seasonal.contains(true))
+        XCTAssertTrue(seasonal.contains(false))
+    }
+
     func testGreenSchoolsStillSeeWhenTheyAreInTune() {
         let green = Palette.of(.school, primary: RGB(0x111111), secondary: RGB(0x1A8F4C))
         XCTAssertEqual(green.inTune, RGB.white)

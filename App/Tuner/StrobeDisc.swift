@@ -98,7 +98,7 @@ enum DiscArt {
             let smear: Double = min(1, abs(state.needle) / 30) * Double(index) / 3
             let strength: Double = state.active ? 0.95 - 0.6 * smear : 0.16
             paintRing(look, context, centre: centre, radius: radius, index: index, ring: ring,
-                      turn: state.turn, colour: lamp, strength: strength)
+                      turn: state.turn, colour: lamp, strength: strength, inTune: state.inTune)
         }
 
         paintRim(look, context, size: size, centre: centre, radius: radius)
@@ -123,7 +123,14 @@ enum DiscArt {
     }
 
     private static func paintRing(_ look: Look, _ context: GraphicsContext, centre: CGPoint, radius: Double,
-                                  index: Int, ring: Ring, turn: Double, colour: Color, strength: Double) {
+                                  index: Int, ring: Ring, turn: Double, colour: Color, strength: Double,
+                                  inTune: Bool) {
+        if let flair = look.flair {
+            paintSeasonalRing(flair, context, centre: centre, radius: radius, index: index, ring: ring,
+                              turn: turn, colour: colour, strength: strength, inTune: inTune)
+            return
+        }
+
         let period: Double = 2 * Double.pi / Double(ring.bands)
         let half: Double = period / 2
         let inner: Double = radius * ring.inner
@@ -237,6 +244,9 @@ enum DiscArt {
                 }
             }
             context.stroke(arcs, with: .color(colour.opacity(strength)), lineWidth: 2.4)
+
+        default:
+            break
         }
     }
 
@@ -270,6 +280,10 @@ enum DiscArt {
         case .school:
             context.stroke(rim, with: .color(look.accent), lineWidth: radius * 0.028)
             context.stroke(rim, with: .color(Color.white), lineWidth: radius * 0.008)
+        default:
+            if let flair = look.flair {
+                paintSeasonalRim(look, flair, context, centre: centre, radius: radius)
+            }
         }
     }
 
@@ -367,6 +381,169 @@ enum DiscArt {
         case .school:
             context.fill(Path.circle(center: here, radius: size * 1.25), with: .color(Color.white))
             context.fill(Path.circle(center: here, radius: size * 0.85), with: .color(colour))
+        default:
+            // The theme's own picture, standing on the scale.
+            if let flair = look.flair {
+                context.fill(Path.circle(center: here, radius: radius * 0.07), with: .color(look.well.opacity(0.9)))
+                context.stamp(flair.emblem, at: here, size: radius * 0.15,
+                              turn: angle(state.needle) + Double.pi / 2,
+                              colour: colour, detail: look.well.opacity(0.7))
+            }
+        }
+    }
+
+    // MARK: Seasonal dials
+
+    /// A ring in a seasonal theme. The lit half of each band is the lamp colour and the other half is the
+    /// theme's second colour. On the two inner rings the other half carries the theme's own picture.
+    private static func paintSeasonalRing(_ flair: Flair, _ context: GraphicsContext, centre: CGPoint,
+                                          radius: Double, index: Int, ring: Ring, turn: Double,
+                                          colour: Color, strength: Double, inTune: Bool) {
+        let period: Double = 2 * Double.pi / Double(ring.bands)
+        let half: Double = period / 2
+        let inner: Double = radius * ring.inner
+        let outer: Double = radius * ring.outer
+        let middle: Double = (inner + outer) / 2
+        let thick: Double = outer - inner
+        let pictures: Bool = index < 2
+        // The second colour fades once the note is in tune, so the lamp colour stands alone.
+        let other: Color = inTune ? colour.opacity(0.3) : flair.gaps
+        var starts: [Double] = []
+        for band in 0..<ring.bands {
+            starts.append(turn - Double.pi / 2 + Double(band) * period)
+        }
+
+        switch flair.bands {
+        case .stripes:
+            var lit = Path()
+            var rest = Path()
+            for start in starts {
+                lit.addPath(sector(centre, inner, outer, start, start + half))
+                rest.addPath(sector(centre, inner, outer, start + half, start + period))
+            }
+            context.fill(rest, with: .color(other.opacity(strength * 0.9)))
+            context.fill(lit, with: .color(colour.opacity(strength)))
+            if pictures {
+                for start in starts {
+                    let angle: Double = start + half * 1.5
+                    context.stamp(flair.emblem, at: polar(centre, middle, angle), size: thick * 0.85,
+                                  turn: angle + Double.pi / 2, colour: colour.opacity(strength))
+                }
+            }
+
+        case .pills:
+            let bar: Double = min(thick * 0.78, half * middle * 0.86)
+            let cap: Double = bar / 2 / middle
+            let reach: Double = max(0.002, half / 2 - cap - half * 0.06)
+            var lit = Path()
+            var rest = Path()
+            for start in starts {
+                var first = Path()
+                first.addArc(center: centre, radius: middle,
+                             startAngle: .radians(start + half / 2 - reach),
+                             endAngle: .radians(start + half / 2 + reach), clockwise: false)
+                lit.addPath(first)
+                var second = Path()
+                second.addArc(center: centre, radius: middle,
+                              startAngle: .radians(start + half * 1.5 - reach),
+                              endAngle: .radians(start + half * 1.5 + reach), clockwise: false)
+                rest.addPath(second)
+            }
+            let round = StrokeStyle(lineWidth: bar, lineCap: .round)
+            context.stroke(lit, with: .color(colour.opacity(strength)), style: round)
+            if !pictures {
+                context.stroke(rest, with: .color(other.opacity(strength * 0.7)), style: round)
+            }
+
+        case .beads:
+            let dot: Double = thick * 0.8
+            let fits: Double = half * middle / (dot * 1.15)
+            let count = max(1, Int(fits))
+            var lit = Path()
+            var rest = Path()
+            for start in starts {
+                for k in 0..<(count * 2) {
+                    let angle: Double = start + (Double(k) + 0.5) * half / Double(count)
+                    let point = polar(centre, middle, angle)
+                    let box = CGRect(x: Double(point.x) - dot / 2, y: Double(point.y) - dot / 2,
+                                     width: dot, height: dot)
+                    if k < count {
+                        lit.addEllipse(in: box)
+                    } else {
+                        rest.addEllipse(in: box)
+                    }
+                }
+            }
+            context.fill(lit, with: .color(colour.opacity(strength)))
+            if !pictures {
+                context.fill(rest, with: .color(other.opacity(strength * 0.7)))
+            }
+
+        case .arcs:
+            let depths: [Double] = [0.15, 0.5, 0.85]
+            var lit = Path()
+            var rest = Path()
+            for start in starts {
+                for depth in depths {
+                    var arc = Path()
+                    arc.addArc(center: centre, radius: inner + thick * depth,
+                               startAngle: .radians(start), endAngle: .radians(start + half), clockwise: false)
+                    lit.addPath(arc)
+                }
+                var low = Path()
+                low.addArc(center: centre, radius: middle,
+                           startAngle: .radians(start + half), endAngle: .radians(start + period), clockwise: false)
+                rest.addPath(low)
+            }
+            context.stroke(lit, with: .color(colour.opacity(strength)), lineWidth: 1.8)
+            if !pictures {
+                context.stroke(rest, with: .color(other.opacity(strength * 0.8)), lineWidth: 1.2)
+            }
+        }
+
+        // The theme's own picture, one to a band, going round with the rest.
+        if pictures && flair.bands != .stripes {
+            for start in starts {
+                let angle: Double = start + half * 1.5
+                context.stamp(flair.emblem, at: polar(centre, middle, angle), size: thick * 1.15,
+                              turn: angle + Double.pi / 2, colour: other.opacity(strength))
+            }
+        }
+    }
+
+    /// The edge of a seasonal dial: a glowing line, two lines, or a string of beads.
+    private static func paintSeasonalRim(_ look: Look, _ flair: Flair, _ context: GraphicsContext,
+                                         centre: CGPoint, radius: Double) {
+        let edge: Double = radius * 0.875
+        let rim = Path.circle(center: centre, radius: edge)
+        let first: Color = flair.rimColours.first ?? look.accent
+        let second: Color = flair.rimColours.count > 1 ? flair.rimColours[1] : first
+
+        switch flair.rim {
+        case .glow:
+            var lit = context
+            lit.addFilter(.shadow(color: second.opacity(0.9), radius: radius * 0.05))
+            lit.stroke(rim, with: .color(first), lineWidth: radius * 0.016)
+        case .double:
+            context.stroke(rim, with: .color(first), lineWidth: radius * 0.02)
+            context.stroke(Path.circle(center: centre, radius: edge + radius * 0.02),
+                           with: .color(second), lineWidth: radius * 0.01)
+        case .beads:
+            context.stroke(rim, with: .color(first.opacity(0.6)), lineWidth: radius * 0.008)
+            let colours: [Color] = flair.rimColours
+            let pictures: Bool = flair.rimBead != nil
+            let count: Int = pictures ? 26 : 42
+            let size: Double = radius * (pictures ? 0.075 : 0.05)
+            for k in 0..<count {
+                let angle: Double = Double(k) / Double(count) * 2 * Double.pi - Double.pi / 2
+                let spot = polar(centre, edge, angle)
+                let ink: Color = colours[k % colours.count]
+                if let bead = flair.rimBead {
+                    context.stamp(bead, at: spot, size: size, turn: angle + Double.pi / 2, colour: ink)
+                } else {
+                    context.fill(Path.circle(center: spot, radius: size / 2), with: .color(ink))
+                }
+            }
         }
     }
 }

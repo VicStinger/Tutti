@@ -19,6 +19,11 @@ enum BatonArt {
             }
         }
 
+        if let flair = look.flair {
+            SeasonalBatons.route(flair, context, path: path)
+            return
+        }
+
         let colour: Color
         let style: StrokeStyle
         switch look.id {
@@ -40,6 +45,10 @@ enum BatonArt {
         case .school:
             colour = look.accent.opacity(0.45)
             style = StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 7])
+        default:
+            // The seasonal themes were drawn above.
+            colour = look.accent.opacity(0.3)
+            style = StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 6])
         }
         context.stroke(path, with: .color(colour), style: style)
     }
@@ -51,15 +60,22 @@ enum BatonArt {
         let shape = MarkerShape(kind: look.markerKind).path(in: box)
         context.fill(shape, with: .color(current ? look.accent : look.well.opacity(0.9)))
         context.stroke(shape, with: .color(look.markerStroke), lineWidth: look.markerWidth)
+        // Some of the seasonal shapes are narrower, or heavier below, than a circle.
+        let across: Double = radius * 1.05 * look.markerTextScale
         let label = Text("\(number)")
-            .font(look.display(radius * 1.05, weight: .bold))
+            .font(look.display(CGFloat(across), weight: .bold))
             .foregroundColor(current ? look.onAccent : look.text)
-        context.draw(label, at: centre)
+        let low = CGPoint(x: centre.x, y: centre.y + CGFloat(radius * 2 * look.markerTextShift))
+        context.draw(label, at: low)
     }
 
     /// Where the tip has just been. `points[0]` is where it is now.
     static func trail(_ look: Look, _ context: GraphicsContext, points: [CGPoint]) {
         guard points.count > 1 else { return }
+        if let flair = look.flair {
+            SeasonalBatons.trail(flair, context, points: points)
+            return
+        }
         for k in 1..<points.count {
             let strength: Double = 1 - Double(k) / Double(points.count)
             var segment = Path()
@@ -91,6 +107,8 @@ enum BatonArt {
             case .school:
                 line(context, segment, look.accent.opacity(strength * 0.9), 2 + 10 * strength)
                 line(context, segment, Color.white.opacity(strength * 0.8), 3 * strength)
+            default:
+                break
             }
         }
     }
@@ -208,6 +226,9 @@ enum BatonArt {
             }
             glow(context, tip, 7, look.accent, halo: look.accent)
             context.fill(Path.circle(center: tip, radius: 3), with: .color(Color.white))
+
+        default:
+            SeasonalBatons.baton(look, context, tip: tip, grip: grip)
         }
     }
 }

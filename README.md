@@ -35,7 +35,7 @@ A tuner, drone and metronome for concert band. iPhone and iPad, iOS 17 or later.
 **Widgets**
 - *Tune-up notes*: the notes your band tunes to, written for your instrument. A B♭ clarinet sees C, G and B. Tap a note and the app opens with that pitch droning.
 - *Metronome tempos*: a few tempos to tap, each one starting the metronome. Write `80>120` for a speed builder.
-- Home screen (small and medium) and lock screen (circular, rectangular and inline). Both can wear any of the six themes.
+- Home screen (small and medium) and lock screen (circular, rectangular and inline). Both can wear any of the sixteen themes.
 
 ## Widgets and the speed builder
 
@@ -61,6 +61,16 @@ The widgets open the app with a link, and you can use the same links from Shortc
 
 Tap the paint palette at the top of any screen to change the look. A theme changes much more than the colors: the typeface, the shape of the buttons, the scenery, the strobe disc, the chord figure and the conductor's baton.
 
+The picker keeps two kinds of theme apart. **Band** has the six themes made for a band room. **Seasonal** has ten for holidays and seasons, in two groups: Holidays and Seasons. The theme that fits today's date gets an *In season* badge, but any theme can be used at any time.
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-picker.png" width="32%" alt="The theme picker, starting with the Band themes">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-picker-holidays.png" width="32%" alt="The Seasonal section of the theme picker, with the Holidays group">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-picker-seasons.png" width="32%" alt="The Seasons group of the theme picker">
+</p>
+
+### Band themes
+
 <p>
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/sheet-metronome.png" width="32%" alt="Sheet Music theme, with a conductor's red and blue pencil for a baton">
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/stadium-metronome.png" width="32%" alt="Friday Night theme, on a marching field">
@@ -69,17 +79,64 @@ Tap the paint palette at the top of any screen to change the look. A theme chang
 <p>
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/pit-metronome.png" width="32%" alt="Pit Light theme, red on black">
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/school-maroon-metronome.png" width="32%" alt="School Colors theme in maroon and gold">
-  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/school-picker.png" width="32%" alt="The theme picker">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/school-picker.png" width="32%" alt="The theme picker with School Colors chosen, showing the two color pickers">
 </p>
 
 | Theme | The look |
 | --- | --- |
 | Concert Hall | Velvet and brass, with a corked baton. |
-| Sheet Music | Ink on paper, the one light theme. An engraved disc and a conductor's red and blue pencil. |
+| Sheet Music | Ink on paper, a light theme. An engraved disc and a conductor's red and blue pencil. |
 | Friday Night | A marching field under the lights. A drum major's mace, and a football for the tuning needle. |
 | Chalkboard | Slate, chalk dust and hand-drawn outlines. |
 | Pit Light | Red on black, to keep your eyes adjusted in a dark pit. Only "in tune" turns amber. |
 | School Colors | You pick two colors and the whole app is repainted in them. Pairs that would be hard to read are adjusted. |
+
+### Seasonal themes: Holidays
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/valentine-metronome.png" width="32%" alt="Valentine's Day theme, with Cupid's arrow for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/stpatrick-metronome.png" width="32%" alt="St. Patrick's Day theme, with a shamrock wand for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/easter-metronome.png" width="32%" alt="Easter theme, with a carrot for a baton">
+</p>
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/july4-metronome.png" width="32%" alt="Fourth of July theme, with a sparkler for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/halloween-metronome.png" width="32%" alt="Halloween theme, with a bone for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/christmas-metronome.png" width="32%" alt="Christmas theme, with a candy cane for a baton">
+</p>
+
+| Theme | The look |
+| --- | --- |
+| Valentine's Day | Blush paper with pressed hearts and lace. Scalloped buttons, and Cupid's arrow for a baton. Light. |
+| St. Patrick's Day | Clover and gold coins, a rainbow over the hills and a pot of gold. A shamrock wand. Light. |
+| Easter | Lavender sky, dyed eggs, wild flowers and spring grass. A carrot for a baton. Light. |
+| Fourth of July | A night sky with fireworks, flag bunting and stripes. A sparkler for a baton. Dark. |
+| Halloween | A harvest moon behind a haunted hill, with bats, jack-o'-lanterns, a cobweb and tombstone buttons. A bone for a baton. Dark. |
+| Christmas | Evergreens in the snow, string lights and a dressed tree. A candy cane with a bow. Dark. |
+
+### Seasonal themes: Seasons
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/winter-metronome.png" width="24%" alt="Winter theme, with an icicle for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/spring-metronome.png" width="24%" alt="Spring theme, with a flower stem for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/summer-metronome.png" width="24%" alt="Summer theme, with a striped sun stick for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/autumn-metronome.png" width="24%" alt="Autumn theme, with a leafy twig for a baton">
+</p>
+
+| Theme | The look |
+| --- | --- |
+| Winter | A snow day: flakes, frosted pines, drifts and icicles. An icicle for a baton. Light. |
+| Spring | Green hills, wild flowers, a blossom branch and a passing shower. A flower stem for a baton. Light. |
+| Summer | Dusk by the sea: the sun going down, glitter on the water, palms and a sailboat. A striped sun stick. Dark. |
+| Autumn | A low harvest moon, bare branches, hills and falling leaves. A leafy twig for a baton. Dark. |
+
+The whole app is dressed, not only the backdrop: the strobe disc, the drone's chord figure and the widgets too.
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/christmas-intune.png" width="24%" alt="Strobe tuner in the Christmas theme, with baubles round the disc">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/halloween-drone.png" width="24%" alt="Drone in the Halloween theme">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/spring-intune.png" width="24%" alt="Strobe tuner in the Spring theme, with flowers round the disc">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/summer-widgets.png" width="24%" alt="Tune-up and tempo widgets in the Summer theme">
+</p>
 
 ## Install it
 
@@ -97,10 +154,10 @@ The widgets are an app extension inside the IPA. Leave app extensions switched o
 
 Open `Tutti.xcodeproj` in Xcode 16 or later, choose your team under Signing, and run.
 
-Every push to `main` also builds on GitHub Actions: it runs the tests, publishes the IPA to a release, then opens the app in a simulator and saves the pictures above to the `screenshots` branch.
+Every push to `main` also builds on GitHub Actions: it runs the tests, publishes the IPA to a release, then opens the app in a simulator and saves the pictures above to the `screenshots` branch. A push to a branch named `dev/...` does the same checks and takes the pictures (into `screenshots-dev`), but publishes nothing.
 
 ```
-Core/        pitch detection, metronome timing, speed builder, links, drone and conducting maths
+Core/        pitch detection, metronome timing, speed builder, links, drone and conducting maths, palettes and the theme calendar
 App/         the SwiftUI app and audio engine
 WidgetViews/ what the widgets draw (the app also shows them in its screenshot demos)
 Widgets/     the widget extension: settings, timelines and the bundle

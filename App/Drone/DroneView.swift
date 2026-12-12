@@ -116,8 +116,9 @@ struct DroneView: View {
             app.drone.select(pitchClass: pitchClass)
         } label: {
             Text(name)
-                .font(look.display(size * 0.4, weight: .semibold))
+                .font(look.display(size * 0.4 * CGFloat(look.markerTextScale), weight: .semibold))
                 .foregroundStyle(ink)
+                .offset(y: size * CGFloat(look.markerTextShift))
                 .frame(width: size, height: size)
                 .background { shape.fill(fill) }
                 .overlay { shape.strokeBorder(look.markerStroke, lineWidth: look.markerWidth) }

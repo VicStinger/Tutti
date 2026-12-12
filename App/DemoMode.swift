@@ -1,10 +1,20 @@
 #if DEBUG
 import UIKit
 
+/// Debug builds only: things the screenshot job can ask for that the screens themselves have no use for.
+enum DemoFlags {
+    /// Where the theme picker should start: the id of a part of its list.
+    static var pickerAnchor: String?
+    /// The last command read from Documents/demo.txt, so each one is only acted on once.
+    static var lastCommand = ""
+}
+
 extension AppModel {
-    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|speed|speedsheet|credits|widgets` opens a
-    /// scripted screen so CI can take screenshots without a microphone, and
-    /// `-demo live` runs the real audio code and reports to the system log.
+    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|speed|
+    /// speedsheet|credits|widgets` opens a scripted screen so CI can take screenshots without a microphone,
+    /// `-demo watch` opens the app and then follows commands written to Documents/demo.txt, one line each,
+    /// as `NUMBER SCREEN THEME [COLORS]`, so a single launch can be photographed on many screens,
+    /// and `-demo live` runs the real audio code and reports to the system log.
     /// `-theme sheet` picks the theme, `-colors 6E1423,FFC629` the school pair.
     func applyDemoArguments() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -15,14 +25,36 @@ extension AppModel {
         }
 
         guard let demo = argument(after: "-demo") else { return }
+        if demo == "watch" {
+            showDemo("intune", theme: "hall", colours: nil, reset: false)
+            watchForDemoCommands()
+        } else {
+            showDemo(demo, theme: argument(after: "-theme"), colours: argument(after: "-colors"), reset: false)
+        }
+    }
+
+    /// Puts the app on a scripted screen. With `reset`, everything is put back first, so that
+    /// one launch can be taken through many screens.
+    func showDemo(_ demo: String, theme: String?, colours: String?, reset: Bool) {
+        if reset {
+            choosingTheme = false
+            choosingInstrument = false
+            showingSettings = false
+            editingSpeedBuilder = false
+            showingWidgetGallery = false
+            demoShowsCredits = false
+            DemoFlags.pickerAnchor = nil
+            metronome.stop()
+            drone.stop()
+        }
 
         let themes = ThemeStore.shared
-        let colours = (argument(after: "-colors") ?? "")
+        let pair = (colours ?? "")
             .split(separator: ",")
             .compactMap { UInt32($0, radix: 16) }
-        themes.primary = colours.count == 2 ? RGB(colours[0]) : Palette.defaultPrimary
-        themes.secondary = colours.count == 2 ? RGB(colours[1]) : Palette.defaultSecondary
-        themes.theme = argument(after: "-theme").flatMap(ThemeID.init(rawValue:)) ?? .hall
+        themes.primary = pair.count == 2 ? RGB(pair[0]) : Palette.defaultPrimary
+        themes.secondary = pair.count == 2 ? RGB(pair[1]) : Palette.defaultSecondary
+        themes.theme = theme.flatMap(ThemeID.init(rawValue:)) ?? .hall
 
         settings.instrumentID = "bb-clarinet"
         settings.spelling = .band
@@ -68,29 +100,45 @@ extension AppModel {
             metronome.showDemo(beat: 1, fraction: 0.4, tempo: 108)
         case "speedsheet":
             setUpSpeedBuilderDemo()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                self.editingSpeedBuilder = true
-            }
+            after(1) { self.editingSpeedBuilder = true }
         case "credits":
             tab = .tuner
             tuner.showDemo(midi: 58, cents: 0.8)
             demoShowsCredits = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                self.showingSettings = true
-            }
+            after(1) { self.showingSettings = true }
         case "widgets":
             tab = .tuner
-            showingWidgetGallery = true
-        case "picker":
+            after(0.6) { self.showingWidgetGallery = true }
+        case "picker", "pickerholidays", "pickerseasons":
             tab = .tuner
             tuner.showDemo(midi: 58, cents: 0.8)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                self.choosingTheme = true
-            }
+            if demo == "pickerholidays" { DemoFlags.pickerAnchor = "seasonal" }
+            if demo == "pickerseasons" { DemoFlags.pickerAnchor = "seasons" }
+            after(1) { self.choosingTheme = true }
         case "live":
             runAudioSmokeTest()
         default:
             break
+        }
+    }
+
+    private func after(_ seconds: Double, _ work: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    /// Follows the commands the screenshot job writes into Documents/demo.txt.
+    private func watchForDemoCommands() {
+        guard let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let file = folder.appendingPathComponent("demo.txt")
+        Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
+            guard let self, let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+            let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty, line != DemoFlags.lastCommand else { return }
+            DemoFlags.lastCommand = line
+            let words = line.split(separator: " ").map(String.init)
+            guard words.count >= 3 else { return }
+            let colours: String? = words.count > 3 ? words[3] : nil
+            self.showDemo(words[1], theme: words[2], colours: colours, reset: true)
         }
     }
 

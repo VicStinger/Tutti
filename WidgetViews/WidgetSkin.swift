@@ -43,42 +43,22 @@ struct WidgetSkin {
     var text: Color { Color(skin: palette.text) }
     var textSoft: Color { Color(skin: palette.textSoft) }
     var accent: Color { Color(skin: palette.accent) }
+    var accentLight: Color { Color(skin: palette.accentLight) }
     var accentDeep: Color { Color(skin: palette.accentDeep) }
     var onAccent: Color { Color(skin: palette.onAccent) }
+    var trim: Color { Color(skin: palette.trim) }
     var second: Color { Color(skin: palette.second) }
 
     // MARK: Type
 
-    private func isStrong(_ weight: Font.Weight) -> Bool {
-        weight == .semibold || weight == .bold || weight == .heavy
-    }
-
     /// Note names and numbers: whatever would be engraved on a part.
     func display(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        switch id {
-        case .hall: return .system(size: size, weight: weight, design: .serif)
-        case .sheet:
-            return .custom(isStrong(weight) ? "Baskerville-SemiBold" : "Baskerville", fixedSize: size * 1.06)
-        case .stadium: return .custom("AvenirNextCondensed-Heavy", fixedSize: size * 1.08)
-        case .chalk: return .custom("ChalkboardSE-Bold", fixedSize: size)
-        case .pit: return .custom("DINAlternate-Bold", fixedSize: size * 1.02)
-        case .school: return .custom("Rockwell-Bold", fixedSize: size)
-        }
+        Typeface.display(id, size, weight: weight)
     }
 
     /// Titles and captions.
     func label(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        let strong = isStrong(weight)
-        switch id {
-        case .hall: return .system(size: size, weight: weight)
-        case .sheet: return .custom(strong ? "Baskerville-SemiBold" : "Baskerville", fixedSize: size * 1.1)
-        case .stadium:
-            let name = strong ? "AvenirNextCondensed-Bold" : "AvenirNextCondensed-DemiBold"
-            return .custom(name, fixedSize: size * 1.12)
-        case .chalk: return .custom(strong ? "ChalkboardSE-Bold" : "ChalkboardSE-Regular", fixedSize: size)
-        case .pit: return .custom("DINAlternate-Bold", fixedSize: size)
-        case .school: return .custom(strong ? "Rockwell-Bold" : "Rockwell-Regular", fixedSize: size)
-        }
+        Typeface.label(id, size, weight: weight)
     }
 
     // MARK: Plates
@@ -91,6 +71,12 @@ struct WidgetSkin {
         case .chalk: return 10
         case .pit: return 8
         case .school: return 5
+        case .valentine, .winter: return 12
+        case .stpatrick: return 8
+        case .easter, .summer: return 16
+        case .july4: return 3
+        case .halloween, .spring: return 10
+        case .christmas, .autumn: return 6
         }
     }
 
@@ -102,6 +88,11 @@ struct WidgetSkin {
         case .chalk: return text.opacity(0.05)
         case .pit: return surface
         case .school: return text.opacity(0.1)
+        case .valentine, .easter, .winter, .spring: return well.opacity(0.78)
+        case .stpatrick, .halloween: return well.opacity(0.7)
+        case .july4: return well.opacity(0.6)
+        case .christmas, .autumn: return text.opacity(0.07)
+        case .summer: return text.opacity(0.08)
         }
     }
 
@@ -113,6 +104,12 @@ struct WidgetSkin {
         case .chalk: return text.opacity(0.7)
         case .pit: return accentDeep.opacity(0.8)
         case .school: return accent.opacity(0.75)
+        case .valentine, .autumn: return accent.opacity(0.55)
+        case .stpatrick, .spring, .christmas, .summer: return accent.opacity(0.6)
+        case .easter: return accent.opacity(0.5)
+        case .july4: return Color.white.opacity(0.75)
+        case .halloween: return accent.opacity(0.7)
+        case .winter: return accent.opacity(0.4)
         }
     }
 
@@ -121,7 +118,11 @@ struct WidgetSkin {
         case .hall, .pit: return 1
         case .sheet: return 1.2
         case .chalk: return 1.6
-        case .stadium, .school: return 2
+        case .stadium, .school, .july4: return 2
+        case .valentine: return 1.4
+        case .stpatrick, .easter, .christmas, .summer, .autumn, .spring: return 1.5
+        case .halloween: return 1.6
+        case .winter: return 1.2
         }
     }
 }
@@ -199,6 +200,10 @@ struct WidgetBackdrop: View {
                              with: .color(skin.second.opacity(0.9)))
                 context.fill(Self.stripe(in: size, distance: 50, thickness: 5),
                              with: .color(skin.second.opacity(0.9)))
+            }
+        default:
+            Canvas { context, size in
+                SeasonalWidgetArt.paint(skin, context, size)
             }
         }
     }

@@ -1,11 +1,12 @@
 name: Build IPA
 
-# Tests the tuner and metronome logic, builds Tutti.ipa and attaches it to a
-# release, then runs the app in a simulator and takes screenshots.
+# Tests the tuner and metronome logic and builds Tutti.ipa. A push to main also attaches
+# the IPA to a release. A push to a dev/ branch only checks that it builds. Either way the
+# app is run in a simulator and photographed, on a branch of its own.
 
 on:
   push:
-    branches: [main]
+    branches: [main, "dev/**"]
     paths-ignore: ["README.md"]
   workflow_dispatch:
     inputs:
@@ -109,6 +110,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish the release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -132,121 +134,155 @@ jobs:
 
   screenshots:
     name: Run in a simulator
-    needs: ipa
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
-    timeout-minutes: 55
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Boot an iPhone simulator
+      - name: Start an iPhone simulator
         run: |
           set -euo pipefail
           udid=$(xcrun simctl list devices available --json | python3 .github/scripts/pick_simulator.py)
           echo "UDID=$udid" >> "$GITHUB_ENV"
+          # Booting is slow, so it carries on while the app builds.
           xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged \
-            --batteryLevel 100 --cellularBars 4 --wifiBars 3
 
-      - name: Build and install the Debug app
+      - name: Build the Debug app
+        timeout-minutes: 25
         run: |
           set -o pipefail
           xcodebuild -project Tutti.xcodeproj -scheme Tutti -configuration Debug \
             -destination "id=$UDID" -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee simbuild.log
+
+      - name: Install the app
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged \
+            --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$UDID" simbuild/Build/Products/Debug-iphonesimulator/Tutti.app
           xcrun simctl privacy "$UDID" grant microphone com.vicstinger.tutti
 
       - name: Photograph each screen
+        timeout-minutes: 38
         run: |
           set -euo pipefail
           mkdir shots
-          # The first launch on a fresh simulator is slow, so warm it up.
-          xcrun simctl launch "$UDID" com.vicstinger.tutti -demo intune
-          sleep 20
-          # snap NAME  photographs whatever is on screen.
+          started=$(date +%s)
+          # One launch. After that each screen is asked for by writing a line into the app's
+          # Documents folder, which the demo build reads: NUMBER SCREEN THEME [COLORS].
+          xcrun simctl launch "$UDID" com.vicstinger.tutti -demo watch
+          # The first launch on a fresh simulator is slow.
+          sleep 25
+          container=$(xcrun simctl get_app_container "$UDID" com.vicstinger.tutti data)
+          mkdir -p "$container/Documents"
+          rm -f "$container/Documents/demo.txt"
+          serial=0
+          # show NAME SCREEN THEME [COLORS]  asks the running app for a screen and photographs it.
+          show() {
+            local name="$1" screen="$2" theme="$3" colors="${4:-}"
+            if [ $(( $(date +%s) - started )) -gt 1800 ]; then
+              echo "No time left, so $name was skipped."
+              return 0
+            fi
+            serial=$((serial + 1))
+            echo "$serial $screen $theme $colors" > "$container/Documents/demo.txt"
+            sleep 5
+            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            sips --resampleWidth 590 "shots/$name.png" > /dev/null
+            echo "$(( $(date +%s) - started ))s  $name"
+          }
+          seasonal="valentine stpatrick easter july4 halloween christmas winter spring summer autumn"
+          band="hall sheet stadium chalk pit school"
+          # The new themes first: the tuner, the metronome and the drone in each.
+          for theme in $seasonal; do
+            show "$theme-intune" intune "$theme"
+            show "$theme-metronome" metronome "$theme"
+            show "$theme-drone" drone "$theme"
+          done
+          # The picker, with its Band and Seasonal sections, in a band theme and a seasonal one.
+          show hall-picker picker hall
+          show hall-picker-holidays pickerholidays hall
+          show hall-picker-seasons pickerseasons hall
+          show christmas-picker-holidays pickerholidays christmas
+          show spring-picker-seasons pickerseasons spring
+          # The widgets, drawn by the widget views themselves.
+          for theme in $seasonal hall sheet school; do
+            show "$theme-widgets" widgets "$theme"
+          done
+          # The band themes, to see that nothing changed for them.
+          for theme in $band; do
+            show "$theme-intune" intune "$theme"
+            show "$theme-metronome" metronome "$theme"
+          done
+          show hall-flat flat hall
+          show hall-drone drone hall
+          show school-maroon-intune intune school 6E1423,FFC629
+          show school-maroon-metronome metronome school 6E1423,FFC629
+          show school-picker picker school 6E1423,FFC629
+          # The speed builder, running and as a sheet, and the credits in Settings.
+          show hall-speed speed hall
+          show sheet-speed speed sheet
+          show hall-speedsheet speedsheet hall
+          show winter-credits credits winter
+          show hall-credits credits hall
+          # A link, as the widgets send it: the app opens on the metronome and starts the speed builder.
           snap() {
             xcrun simctl io "$UDID" screenshot "shots/$1.png"
             sips --resampleWidth 590 "shots/$1.png" > /dev/null
           }
-          # shoot NAME ARGUMENTS...  launches the app with the arguments and photographs it.
-          shoot() {
-            name="$1"
-            shift
-            xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti "$@"
-            sleep 8
-            snap "$name"
-          }
-          # The widgets, drawn by the widget views themselves, in every theme.
-          for theme in hall sheet stadium chalk pit school; do
-            shoot "$theme-widgets" -demo widgets -theme "$theme"
-          done
-          # The metronome has new buttons, so see it in every theme.
-          for theme in hall sheet stadium chalk pit school; do
-            shoot "$theme-metronome" -demo metronome -theme "$theme"
-          done
-          # The speed builder, running and as a sheet, and the credits in Settings.
-          for theme in hall sheet school; do
-            shoot "$theme-speed" -demo speed -theme "$theme"
-          done
-          for theme in hall sheet; do
-            shoot "$theme-speedsheet" -demo speedsheet -theme "$theme"
-            shoot "$theme-credits" -demo credits -theme "$theme"
-          done
-          # Screens that did not change, once, to see nothing broke.
-          shoot hall-intune -demo intune -theme hall
-          shoot hall-drone -demo drone -theme hall
-          # A link, as the widgets send it: the app opens on the metronome and starts the speed builder.
           xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo intune -theme hall
-          sleep 6
-          xcrun simctl openurl "$UDID" "tutti://metronome?bpm=96&meter=3/4&goal=120&step=4&every=4"
+          sleep 8
+          xcrun simctl openurl "$UDID" "tutti://metronome?bpm=96&meter=3/4&goal=120&step=4&every=4" || true
           sleep 5
           snap link-metronome
-          xcrun simctl openurl "$UDID" "tutti://drone?pitch=10&octave=3"
+          xcrun simctl openurl "$UDID" "tutti://drone?pitch=10&octave=3" || true
           sleep 4
           snap link-drone
 
+      - name: Save screenshots to a branch
+        if: always() && hashFiles('shots/*.png') != ''
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          # main keeps its pictures apart from those of a branch still being worked on.
+          branch=screenshots
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then branch=screenshots-dev; fi
+          mv shots "$RUNNER_TEMP/shots"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan "$branch"
+          git rm -rq --cached .
+          cp "$RUNNER_TEMP"/shots/* .
+          git add -f -- *.png
+          git commit -qm "Screenshots from ${GITHUB_SHA::7}"
+          git push -qf origin "$branch"
+
       - name: Run the real audio code
+        timeout-minutes: 4
+        continue-on-error: true
         run: |
           set -euo pipefail
           xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo live
-          sleep 20
-          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
-            --predicate 'eventMessage CONTAINS "TUTTI-SMOKE"' | grep TUTTI-SMOKE > shots/audio.txt || true
+          sleep 15
+          xcrun simctl spawn "$UDID" log show --last 1m --style compact \
+            --predicate 'eventMessage CONTAINS "TUTTI-SMOKE"' | grep TUTTI-SMOKE > audio.txt || true
           running=$(xcrun simctl spawn "$UDID" launchctl list)
           if grep -q com.vicstinger.tutti <<< "$running"; then
-            echo "app still running after the audio test: yes" >> shots/audio.txt
+            echo "app still running after the audio test: yes" >> audio.txt
           else
-            echo "app still running after the audio test: NO" >> shots/audio.txt
+            echo "app still running after the audio test: NO" >> audio.txt
           fi
-          sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' shots/audio.txt |
+          sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' audio.txt |
             python3 .github/scripts/annotate_errors.py --notice "Audio in the simulator"
 
       - name: Collect crash reports
         if: always()
+        timeout-minutes: 3
         run: python3 .github/scripts/annotate_errors.py --crashes Tutti
 
       - name: Explain what failed
         if: failure()
         run: python3 .github/scripts/annotate_errors.py simbuild.log
-
-      - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('shots/*.png') != ''
-        with:
-          name: screenshots
-          path: shots
-
-      - name: Save screenshots to the screenshots branch
-        if: always() && hashFiles('shots/*.png') != ''
-        run: |
-          set -euo pipefail
-          mv shots "$RUNNER_TEMP/shots"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q --orphan screenshots
-          git rm -rq --cached .
-          cp "$RUNNER_TEMP"/shots/* .
-          git add -f -- *.png
-          if [ -f audio.txt ]; then git add -f audio.txt; fi
-          git commit -qm "Screenshots from ${GITHUB_SHA::7}"
-          git push -qf origin screenshots

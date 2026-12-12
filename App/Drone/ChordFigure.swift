@@ -104,6 +104,23 @@ struct ChordFigure: View {
                            style: StrokeStyle(lineWidth: 10, lineJoin: .round))
             context.stroke(path, with: .color(colour.opacity(alpha)),
                            style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+
+        default:
+            // A thin line with the theme's own picture strung along it.
+            guard let flair = look.flair else { return }
+            context.stroke(path, with: .color(colour.opacity(0.5 * alpha)),
+                           style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            let across: Double = Double(min(centre.x, centre.y)) * 2
+            let bead: Double = max(9, across * 0.04)
+            for index in stride(from: 0, to: points.count - 1, by: 18) {
+                let spot = points[index]
+                let dx: Double = Double(spot.x - centre.x)
+                let dy: Double = Double(spot.y - centre.y)
+                // Every other one is a little fainter, so the string reads as a pattern.
+                let fade: Double = (index / 18) % 2 == 0 ? 1 : 0.65
+                context.stamp(flair.emblem, at: spot, size: bead, turn: atan2(dy, dx) + Double.pi / 2,
+                              colour: colour.opacity(alpha * fade), detail: look.well.opacity(0.6 * alpha))
+            }
         }
     }
 }

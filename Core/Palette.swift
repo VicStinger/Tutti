@@ -85,13 +85,62 @@ public struct RGB: Hashable, Sendable {
     }
 }
 
+/// The three kinds of theme. The theme picker keeps the band's own themes apart
+/// from the seasonal ones, and splits the seasonal ones into holidays and seasons.
+public enum ThemeGroup: String, CaseIterable, Sendable {
+    case band
+    case holidays
+    case seasons
+
+    public var title: String {
+        switch self {
+        case .band: return "Band"
+        case .holidays: return "Holidays"
+        case .seasons: return "Seasons"
+        }
+    }
+
+    public var themes: [ThemeID] {
+        ThemeID.allCases.filter { $0.group == self }
+    }
+
+    /// Holidays and seasons share the Seasonal section of the picker.
+    public var isSeasonal: Bool { self != .band }
+}
+
 public enum ThemeID: String, CaseIterable, Sendable {
+    // The band's own themes.
     case hall
     case sheet
     case stadium
     case chalk
     case pit
     case school
+    // Holidays, in the order they come round.
+    case valentine
+    case stpatrick
+    case easter
+    case july4
+    case halloween
+    case christmas
+    // The seasons.
+    case winter
+    case spring
+    case summer
+    case autumn
+
+    public var group: ThemeGroup {
+        switch self {
+        case .hall, .sheet, .stadium, .chalk, .pit, .school:
+            return .band
+        case .valentine, .stpatrick, .easter, .july4, .halloween, .christmas:
+            return .holidays
+        case .winter, .spring, .summer, .autumn:
+            return .seasons
+        }
+    }
+
+    public var isSeasonal: Bool { group.isSeasonal }
 
     public var name: String {
         switch self {
@@ -101,6 +150,16 @@ public enum ThemeID: String, CaseIterable, Sendable {
         case .chalk: return "Chalkboard"
         case .pit: return "Pit Light"
         case .school: return "School Colors"
+        case .valentine: return "Valentine's Day"
+        case .stpatrick: return "St. Patrick's Day"
+        case .easter: return "Easter"
+        case .july4: return "Fourth of July"
+        case .halloween: return "Halloween"
+        case .christmas: return "Christmas"
+        case .winter: return "Winter"
+        case .spring: return "Spring"
+        case .summer: return "Summer"
+        case .autumn: return "Autumn"
         }
     }
 
@@ -112,6 +171,16 @@ public enum ThemeID: String, CaseIterable, Sendable {
         case .chalk: return "The band room"
         case .pit: return "Red, for dark shows"
         case .school: return "Pick your own two"
+        case .valentine: return "Hearts and roses"
+        case .stpatrick: return "Shamrocks and gold"
+        case .easter: return "Eggs and spring flowers"
+        case .july4: return "Stars and fireworks"
+        case .halloween: return "A haunted harvest moon"
+        case .christmas: return "Snow, lights and holly"
+        case .winter: return "Snowfall and pines"
+        case .spring: return "Blossoms and rain"
+        case .summer: return "Sunset by the sea"
+        case .autumn: return "Leaves on the turn"
         }
     }
 }
@@ -167,6 +236,16 @@ extension Palette {
         case .chalk: return chalk
         case .pit: return pit
         case .school: return school(primary, secondary)
+        case .valentine: return valentine
+        case .stpatrick: return stpatrick
+        case .easter: return easter
+        case .july4: return july4
+        case .halloween: return halloween
+        case .christmas: return christmas
+        case .winter: return winter
+        case .spring: return spring
+        case .summer: return summer
+        case .autumn: return autumn
         }
     }
 
@@ -216,6 +295,110 @@ extension Palette {
         inTune: RGB(0xFFC266), onInTune: RGB(0x000000),
         flat: RGB(0xFF6A60), sharp: RGB(0xFF6A60),
         trim: RGB(0x7A1F19), second: RGB(0xB8291F))
+
+    // MARK: Holidays
+
+    /// Blush paper and raspberry ink.
+    private static let valentine = Palette(
+        lit: RGB(0xFFF6F8), backdrop: RGB(0xFFE4EB), deep: RGB(0xF8C9D6),
+        well: RGB(0xFFFFFF), surface: RGB(0xFFF1F4),
+        text: RGB(0x4A0E26), textSoft: RGB(0x8A3556),
+        accent: RGB(0xD81B60), accentLight: RGB(0xE8467F), accentDeep: RGB(0x9C1048), onAccent: RGB(0xFFFFFF),
+        inTune: RGB(0x17803D), onInTune: RGB(0xFFFFFF),
+        flat: RGB(0x1D5BB0), sharp: RGB(0xC2410C),
+        trim: RGB(0xFF8FAB), second: RGB(0xE3A72F))
+
+    /// Cream and shamrock green. In tune turns the colour of a gold coin.
+    private static let stpatrick = Palette(
+        lit: RGB(0xFBFFF6), backdrop: RGB(0xEAF6DF), deep: RGB(0xCFE8BF),
+        well: RGB(0xFFFFFF), surface: RGB(0xF6FFF0),
+        text: RGB(0x0F3D1E), textSoft: RGB(0x3F6B4A),
+        accent: RGB(0x12803F), accentLight: RGB(0x2FA05A), accentDeep: RGB(0x0B5A2B), onAccent: RGB(0xFFFFFF),
+        inTune: RGB(0x9A6700), onInTune: RGB(0xFFFFFF),
+        flat: RGB(0x1D5BB0), sharp: RGB(0xC2410C),
+        trim: RGB(0xD4A017), second: RGB(0xFF9A1F))
+
+    /// Pastel lilac, with violet where the egg is dyed.
+    private static let easter = Palette(
+        lit: RGB(0xFFFCF5), backdrop: RGB(0xF3ECFF), deep: RGB(0xE1D4FA),
+        well: RGB(0xFFFFFF), surface: RGB(0xFBF8FF),
+        text: RGB(0x2E2A57), textSoft: RGB(0x5A5488),
+        accent: RGB(0x7B4FD8), accentLight: RGB(0x9566EE), accentDeep: RGB(0x5A32AE), onAccent: RGB(0xFFFFFF),
+        inTune: RGB(0x167A41), onInTune: RGB(0xFFFFFF),
+        flat: RGB(0x2563B8), sharp: RGB(0xC0392B),
+        trim: RGB(0xFFC2DA), second: RGB(0xB8EBD0))
+
+    /// A navy night sky for the fireworks.
+    private static let july4 = Palette(
+        lit: RGB(0x1B2C66), backdrop: RGB(0x0F1A44), deep: RGB(0x070D26),
+        well: RGB(0x050A1C), surface: RGB(0x17265C),
+        text: RGB(0xFFFFFF), textSoft: RGB(0xC7D1F5),
+        accent: RGB(0xFF5A5F), accentLight: RGB(0xFF8A8E), accentDeep: RGB(0xC8323A), onAccent: RGB(0x0A1230),
+        inTune: RGB(0x8CF2A5), onInTune: RGB(0x06210F),
+        flat: RGB(0x7CC4FF), sharp: RGB(0xFFB454),
+        trim: RGB(0xFFFFFF), second: RGB(0x4F7DF0))
+
+    /// Purple dark, pumpkin orange and slime green.
+    private static let halloween = Palette(
+        lit: RGB(0x2B1348), backdrop: RGB(0x180A29), deep: RGB(0x0B0414),
+        well: RGB(0x070210), surface: RGB(0x25123D),
+        text: RGB(0xFFEBD6), textSoft: RGB(0xCDB8DB),
+        accent: RGB(0xFF7A1A), accentLight: RGB(0xFFA24D), accentDeep: RGB(0xC4510B), onAccent: RGB(0x14061F),
+        inTune: RGB(0xA3FF52), onInTune: RGB(0x0B0414),
+        flat: RGB(0x8FA8FF), sharp: RGB(0xFF5C8A),
+        trim: RGB(0xFF7A1A), second: RGB(0x8B5CF6))
+
+    /// Evergreen with gold lights. Red stays in the decorations, because it would sink into the green.
+    private static let christmas = Palette(
+        lit: RGB(0x17563A), backdrop: RGB(0x0B3B27), deep: RGB(0x05221A),
+        well: RGB(0x041A13), surface: RGB(0x114A31),
+        text: RGB(0xFFFFFF), textSoft: RGB(0xD2EBDD),
+        accent: RGB(0xFFC93C), accentLight: RGB(0xFFE18A), accentDeep: RGB(0xC9921A), onAccent: RGB(0x0A2A1B),
+        inTune: RGB(0x9CFFB5), onInTune: RGB(0x05210F),
+        flat: RGB(0x8FD3FF), sharp: RGB(0xFF8F8F),
+        trim: RGB(0xE5384A), second: RGB(0x2FA866))
+
+    // MARK: Seasons
+
+    /// A snow day: white, pale blue and deep blue ink.
+    private static let winter = Palette(
+        lit: RGB(0xF7FCFF), backdrop: RGB(0xE2F0FA), deep: RGB(0xC5DDF0),
+        well: RGB(0xFFFFFF), surface: RGB(0xF2F9FE),
+        text: RGB(0x0E2A47), textSoft: RGB(0x46647F),
+        accent: RGB(0x1A6FB5), accentLight: RGB(0x3A8FD2), accentDeep: RGB(0x0F4C85), onAccent: RGB(0xFFFFFF),
+        inTune: RGB(0x12804A), onInTune: RGB(0xFFFFFF),
+        flat: RGB(0x5B3FC4), sharp: RGB(0xC2410C),
+        trim: RGB(0xA8D4F0), second: RGB(0xFFFFFF))
+
+    /// New leaves, with blossom pink in the decorations and a teal house colour.
+    private static let spring = Palette(
+        lit: RGB(0xFBFFF0), backdrop: RGB(0xEFF9DA), deep: RGB(0xD9EDB5),
+        well: RGB(0xFFFFFF), surface: RGB(0xF7FCE8),
+        text: RGB(0x16401F), textSoft: RGB(0x486B4C),
+        accent: RGB(0x0B7285), accentLight: RGB(0x1C93A8), accentDeep: RGB(0x075565), onAccent: RGB(0xFFFFFF),
+        inTune: RGB(0x227A37), onInTune: RGB(0xFFFFFF),
+        flat: RGB(0x3B5BDB), sharp: RGB(0xC2410C),
+        trim: RGB(0xF783AC), second: RGB(0xFFD43B))
+
+    /// Dusk by the sea: plum sky, a low sun, and the glow along the horizon.
+    private static let summer = Palette(
+        lit: RGB(0x8A3347), backdrop: RGB(0x3E1A55), deep: RGB(0x1B0F3A),
+        well: RGB(0x14092E), surface: RGB(0x4A2060),
+        text: RGB(0xFFF8EE), textSoft: RGB(0xF0D2D8),
+        accent: RGB(0xFFB43B), accentLight: RGB(0xFFD27A), accentDeep: RGB(0xE08A12), onAccent: RGB(0x2A0F33),
+        inTune: RGB(0x7CF0C8), onInTune: RGB(0x0B1F1A),
+        flat: RGB(0x8FD3FF), sharp: RGB(0xFF7A8A),
+        trim: RGB(0xFF6B6B), second: RGB(0x2EC4B6))
+
+    /// Brown earth and amber light.
+    private static let autumn = Palette(
+        lit: RGB(0x5A3118), backdrop: RGB(0x3A1F0F), deep: RGB(0x1F1008),
+        well: RGB(0x180C05), surface: RGB(0x4B2812),
+        text: RGB(0xFFF1DC), textSoft: RGB(0xD9BFA0),
+        accent: RGB(0xF2B04A), accentLight: RGB(0xFFD083), accentDeep: RGB(0xC47A12), onAccent: RGB(0x1F1005),
+        inTune: RGB(0xBFE87A), onInTune: RGB(0x1A2305),
+        flat: RGB(0x8FC7E8), sharp: RGB(0xFF8A65),
+        trim: RGB(0xC8501E), second: RGB(0xE8B04A))
 
     /// Builds a readable dark theme out of any two colours.
     private static func school(_ primary: RGB, _ secondary: RGB) -> Palette {
