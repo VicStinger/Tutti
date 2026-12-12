@@ -2,8 +2,8 @@ name: Build IPA
 
 # Tests the tuner and metronome logic and builds Tutti.ipa. A push to main also attaches
 # the IPA to a release. A push to a dev/ branch only checks that it builds. Either way the
-# app is run in three simulators side by side, which photograph its screens between them
-# onto a branch of its own.
+# app is run in three simulators side by side (fewer if asked for), which photograph its
+# screens between them onto a branch of its own.
 
 on:
   push:
@@ -16,6 +16,11 @@ on:
         type: choice
         default: macos-15-intel
         options: [macos-15-intel, macos-15, macos-latest]
+      shards:
+        description: How many simulators photograph the screens side by side
+        type: choice
+        default: "3"
+        options: ["3", "2", "1"]
 
 permissions:
   contents: write
@@ -138,10 +143,10 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 60
     strategy:
-      # One simulator that falls over must not stop the other two.
+      # One simulator that falls over must not stop the others.
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        shard: ${{ fromJSON(inputs.shards == '1' && '[0]' || inputs.shards == '2' && '[0,1]' || '[0,1,2]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -177,7 +182,7 @@ jobs:
 
       - name: Photograph each screen
         timeout-minutes: 40
-        # Each of the three simulators takes every third screen of the list in the script.
+        # The simulators take the screens of the list in the script in turn.
         run: bash .github/scripts/photograph.sh ${{ strategy.job-index }} ${{ strategy.job-total }}
 
       - name: Hand the pictures on
