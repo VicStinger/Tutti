@@ -24,7 +24,7 @@ enum SeasonalWidgetArt {
         case .easter:
             sky.scatter(.egg, count: 5, seed: 45, size: 12...18, xs: 0...1, ys: 0.8...0.98,
                         colours: [skin.trim, skin.second, skin.accent], opacity: 0.4...0.65, detail: Color.white)
-            sky.grass(Color(hex: 0x5DB866).opacity(0.6), reach: 12, seed: 46)
+            sky.grass(Color(skin: RGB(0x5DB866)).opacity(0.6), reach: 12, seed: 46)
 
         case .july4:
             sky.scatter(.star, count: 6, seed: 47, size: 8...16, xs: 0.5...1, ys: 0...0.5,
@@ -33,7 +33,7 @@ enum SeasonalWidgetArt {
 
         case .halloween:
             sky.glow(at: CGPoint(x: sky.w * 0.86, y: sky.h * 0.17), radius: 80, colour: skin.accent, strength: 0.32)
-            sky.disc(at: CGPoint(x: sky.w * 0.86, y: sky.h * 0.17), radius: 13, colour: Color(hex: 0xFFB35C).opacity(0.85))
+            sky.disc(at: CGPoint(x: sky.w * 0.86, y: sky.h * 0.17), radius: 13, colour: Color(skin: RGB(0xFFB35C)).opacity(0.85))
             sky.scatter(.bat, count: 3, seed: 48, size: 12...20, xs: 0.55...0.95, ys: 0.28...0.62,
                         colours: [skin.second], opacity: 0.4...0.65)
 
@@ -61,7 +61,7 @@ enum SeasonalWidgetArt {
 
         case .autumn:
             sky.scatter(.leaf, count: 6, seed: 54, size: 12...22, xs: 0.5...1, ys: 0.55...1,
-                        colours: [skin.accent, skin.trim, Color(hex: 0xE2762B)], opacity: 0.3...0.6,
+                        colours: [skin.accent, skin.trim, Color(skin: RGB(0xE2762B))], opacity: 0.3...0.6,
                         detail: skin.accentDeep)
             sky.scatter(.leaf, count: 3, seed: 55, size: 10...16, xs: 0.55...1, ys: 0...0.3,
                         colours: [skin.accent, skin.trim], opacity: 0.25...0.45)

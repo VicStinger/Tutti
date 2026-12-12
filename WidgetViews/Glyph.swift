@@ -328,15 +328,6 @@ private struct UnitBox {
     }
 }
 
-/// A glyph as a SwiftUI shape, for lettering and previews.
-struct GlyphShape: Shape {
-    var glyph: Glyph
-
-    func path(in rect: CGRect) -> Path {
-        glyph.path(in: rect)
-    }
-}
-
 extension GraphicsContext {
     /// Draws a glyph centred on a point, `size` across and turned by `turn` radians.
     func stamp(_ glyph: Glyph, at centre: CGPoint, size: Double, turn: Double = 0,
