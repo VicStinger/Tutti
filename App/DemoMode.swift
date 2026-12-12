@@ -7,11 +7,17 @@ enum DemoFlags {
     static var pickerAnchor: String?
     /// The last command read from Documents/demo.txt, so each one is only acted on once.
     static var lastCommand = ""
+
+    /// Tells the screenshot job that the screen it asked for is up, by writing the command's number
+    /// into Documents/ack.txt. A slow simulator can take a long time to get there, so the job waits for it.
+    static func acknowledge(_ serial: String, in folder: URL) {
+        try? serial.write(to: folder.appendingPathComponent("ack.txt"), atomically: true, encoding: .utf8)
+    }
 }
 
 extension AppModel {
     /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|speed|
-    /// speedsheet|credits|widgets` opens a scripted screen so CI can take screenshots without a microphone,
+    /// speedsheet|credits|widgets|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
     /// `-demo watch` opens the app and then follows commands written to Documents/demo.txt, one line each,
     /// as `NUMBER SCREEN THEME [COLORS]`, so a single launch can be photographed on many screens,
     /// and `-demo live` runs the real audio code and reports to the system log.
@@ -115,11 +121,26 @@ extension AppModel {
             if demo == "pickerholidays" { DemoFlags.pickerAnchor = "seasonal" }
             if demo == "pickerseasons" { DemoFlags.pickerAnchor = "seasons" }
             after(1) { self.choosingTheme = true }
+        case "linkmetronome":
+            tab = .tuner
+            tuner.showDemo(midi: 58, cents: 0.8)
+            after(0.8) { self.openDemoLink("tutti://metronome?bpm=96&meter=3/4&goal=120&step=4&every=4") }
+        case "linkdrone":
+            tab = .tuner
+            tuner.showDemo(midi: 58, cents: 0.8)
+            after(0.8) { self.openDemoLink("tutti://drone?pitch=10&octave=3") }
         case "live":
             runAudioSmokeTest()
         default:
             break
         }
+    }
+
+    /// Does what the system does with a `tutti://` link. Opening one from outside the app asks
+    /// "Open in Tutti?" first, and nobody is there to answer.
+    private func openDemoLink(_ text: String) {
+        guard let url = URL(string: text), let link = DeepLink(url: url) else { return }
+        open(link)
     }
 
     private func after(_ seconds: Double, _ work: @escaping () -> Void) {
@@ -139,6 +160,9 @@ extension AppModel {
             guard words.count >= 3 else { return }
             let colours: String? = words.count > 3 ? words[3] : nil
             self.showDemo(words[1], theme: words[2], colours: colours, reset: true)
+            // Sheets open after a second and the picker scrolls a moment later, so this waits for them.
+            let serial = words[0]
+            self.after(2.8) { DemoFlags.acknowledge(serial, in: folder) }
         }
     }
 

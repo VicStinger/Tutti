@@ -138,9 +138,10 @@ enum SeasonalScenery {
         r.scatter(.bat, count: 4, seed: 54, size: 18...32, ys: 0.05...0.5, colours: [look.second],
                   opacity: 0.35...0.6, tilt: 0.3)
 
-        let moon = CGPoint(x: r.w * 0.7, y: r.h * 0.8)
-        r.orb(at: moon, radius: 70 * r.s, colour: Color(hex: 0xFFE2B0), halo: look.accent, haloStrength: 0.35)
-        r.scatter(.bat, count: 5, seed: 52, size: 24...42, xs: 0.5...0.95, ys: 0.68...0.88, colours: [black],
+        // The moon sits low, half behind the hill: the controls on the other screens are above it.
+        let moon = CGPoint(x: r.w * 0.7, y: r.h * 0.87)
+        r.orb(at: moon, radius: 54 * r.s, colour: Color(hex: 0xFFE2B0), halo: look.accent, haloStrength: 0.3)
+        r.scatter(.bat, count: 5, seed: 52, size: 24...42, xs: 0.5...0.95, ys: 0.74...0.9, colours: [black],
                   opacity: 0.9...1.0, tilt: 0.35)
 
         r.hills(top: 0.9, rise: 12, length: 70, phase: 0.8, colour: black)
@@ -248,21 +249,21 @@ enum SeasonalScenery {
     private static func summer(_ r: Room) {
         let look = r.look
         let shadow = Color(hex: 0x120826)
-        let horizon: Double = r.h * 0.76
-        r.sky([(look.deep, 0), (look.backdrop, 0.42), (look.lit, 0.76), (look.lit, 1)])
+        let horizon: Double = r.h * 0.84
+        r.sky([(look.deep, 0), (look.backdrop, 0.45), (look.lit, 0.84), (look.lit, 1)])
         r.specks(count: 40, seed: 101, size: 1...2.2, ys: 0...0.4, colour: Color.white, opacity: 0.1...0.5)
 
         let sun = CGPoint(x: r.w * 0.34, y: horizon)
-        r.orb(at: sun, radius: 62 * r.s, colour: Color(hex: 0xFFD27A), halo: look.accent, haloStrength: 0.5)
+        r.orb(at: sun, radius: 48 * r.s, colour: Color(hex: 0xFFD27A), halo: look.accent, haloStrength: 0.42)
 
         // The sea covers the lower half of the sun.
         let sea = Path(CGRect(x: 0, y: horizon, width: r.w, height: r.h - horizon))
         let water = Gradient(colors: [Color(hex: 0x6B2A52), look.backdrop, look.deep])
         r.context.fill(sea, with: .linearGradient(water, startPoint: CGPoint(x: 0, y: horizon),
                                                   endPoint: CGPoint(x: 0, y: r.h)))
-        for line in 0..<10 {
-            let across: Double = (62 - Double(line) * 5) * r.s
-            let y: Double = horizon + (7 + Double(line) * 11) * r.s
+        for line in 0..<8 {
+            let across: Double = (48 - Double(line) * 4) * r.s
+            let y: Double = horizon + (6 + Double(line) * 9) * r.s
             var glitter = Path()
             glitter.move(to: CGPoint(x: Double(sun.x) - across, y: y))
             glitter.addLine(to: CGPoint(x: Double(sun.x) + across, y: y))
@@ -293,8 +294,8 @@ enum SeasonalScenery {
         let earth = Color(hex: 0x120A05)
         r.sky([(look.deep, 0), (look.backdrop, 0.55), (look.lit, 1)])
         r.specks(count: 24, seed: 91, size: 1...2, ys: 0...0.5, colour: look.text, opacity: 0.12...0.4)
-        r.orb(at: CGPoint(x: r.w * 0.3, y: r.h * 0.78), radius: 80 * r.s, colour: Color(hex: 0xF2B04A),
-              halo: Color(hex: 0xE8832A), haloStrength: 0.4)
+        r.orb(at: CGPoint(x: r.w * 0.3, y: r.h * 0.88), radius: 62 * r.s, colour: Color(hex: 0xF2B04A),
+              halo: Color(hex: 0xE8832A), haloStrength: 0.34)
         r.hills(top: 0.9, rise: 12, length: 90, phase: 2.0, colour: earth)
         r.bareTree(base: CGPoint(x: r.w * 0.88, y: r.h * 0.9 + 4 * r.s), height: 200, colour: earth, seed: 92)
 
