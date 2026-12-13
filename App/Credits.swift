@@ -7,11 +7,11 @@ enum Credits {
     static let assistant = "Claude, from Anthropic"
     static let sourceCode = "https://github.com/VicStinger/Tutti"
 
-    /// "Version 1.2 (3)", read from the app itself so it never goes stale.
+    /// "Version 1.3 (4)", read from the app itself so it never goes stale.
     static var versionLine: String {
         let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "1.2"
-        let build = info?["CFBundleVersion"] as? String ?? "3"
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.3"
+        let build = info?["CFBundleVersion"] as? String ?? "4"
         return "Version \(version) (\(build))"
     }
 }

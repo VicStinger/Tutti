@@ -56,7 +56,7 @@ struct MeterChoiceQuery: EntityQuery {
     }
 }
 
-/// The six looks, named as they are in the app.
+/// Every look, named as it is in the app. The band themes come first, then the seasonal ones.
 enum LookChoice: String, AppEnum {
     case hall
     case sheet
@@ -64,6 +64,16 @@ enum LookChoice: String, AppEnum {
     case chalk
     case pit
     case school
+    case valentine
+    case stpatrick
+    case easter
+    case july4
+    case halloween
+    case christmas
+    case winter
+    case spring
+    case summer
+    case autumn
 
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Look")
     static var caseDisplayRepresentations: [LookChoice: DisplayRepresentation] = [
@@ -73,6 +83,16 @@ enum LookChoice: String, AppEnum {
         .chalk: DisplayRepresentation(title: "Chalkboard"),
         .pit: DisplayRepresentation(title: "Pit Light"),
         .school: DisplayRepresentation(title: "School Colors"),
+        .valentine: DisplayRepresentation(title: "Valentine's Day"),
+        .stpatrick: DisplayRepresentation(title: "St. Patrick's Day"),
+        .easter: DisplayRepresentation(title: "Easter"),
+        .july4: DisplayRepresentation(title: "Fourth of July"),
+        .halloween: DisplayRepresentation(title: "Halloween"),
+        .christmas: DisplayRepresentation(title: "Christmas"),
+        .winter: DisplayRepresentation(title: "Winter"),
+        .spring: DisplayRepresentation(title: "Spring"),
+        .summer: DisplayRepresentation(title: "Summer"),
+        .autumn: DisplayRepresentation(title: "Autumn"),
     ]
 
     var themeID: ThemeID { ThemeID(rawValue: rawValue) ?? .hall }

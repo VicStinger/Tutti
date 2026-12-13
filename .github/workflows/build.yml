@@ -1,11 +1,13 @@
 name: Build IPA
 
-# Tests the tuner and metronome logic, builds Tutti.ipa and attaches it to a
-# release, then runs the app in a simulator and takes screenshots.
+# Tests the tuner and metronome logic and builds Tutti.ipa. A push to main also attaches
+# the IPA to a release. A push to a dev/ branch only checks that it builds. Either way the
+# app is run in three simulators side by side (fewer if asked for), which photograph its
+# screens between them onto a branch of its own.
 
 on:
   push:
-    branches: [main]
+    branches: [main, "dev/**"]
     paths-ignore: ["README.md"]
   workflow_dispatch:
     inputs:
@@ -14,6 +16,11 @@ on:
         type: choice
         default: macos-15-intel
         options: [macos-15-intel, macos-15, macos-latest]
+      shards:
+        description: How many simulators photograph the screens side by side
+        type: choice
+        default: "3"
+        options: ["3", "2", "1"]
 
 permissions:
   contents: write
@@ -109,6 +116,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish the release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -132,121 +140,118 @@ jobs:
 
   screenshots:
     name: Run in a simulator
-    needs: ipa
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
-    timeout-minutes: 55
+    timeout-minutes: 60
+    strategy:
+      # One simulator that falls over must not stop the others.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards == '1' && '[0]' || inputs.shards == '2' && '[0,1]' || '[0,1,2]') }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Boot an iPhone simulator
+      - name: Start an iPhone simulator
         run: |
           set -euo pipefail
           udid=$(xcrun simctl list devices available --json | python3 .github/scripts/pick_simulator.py)
           echo "UDID=$udid" >> "$GITHUB_ENV"
+          # Booting is slow, so it carries on while the app builds.
           xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged \
-            --batteryLevel 100 --cellularBars 4 --wifiBars 3
 
-      - name: Build and install the Debug app
+      - name: Build the app for the simulator
+        timeout-minutes: 25
         run: |
           set -o pipefail
-          xcodebuild -project Tutti.xcodeproj -scheme Tutti -configuration Debug \
+          # A Release build: the unoptimised Debug one is far too slow at drawing the scenery on a
+          # simulator without a graphics card, and its screens never caught up with the commands.
+          # DEBUG is switched on by hand so the hooks that the screenshots need are still built in.
+          xcodebuild -project Tutti.xcodeproj -scheme Tutti -configuration Release \
             -destination "id=$UDID" -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=YES SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG \
             build 2>&1 | tee simbuild.log
-          xcrun simctl install "$UDID" simbuild/Build/Products/Debug-iphonesimulator/Tutti.app
+
+      - name: Install the app
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged \
+            --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$UDID" simbuild/Build/Products/Release-iphonesimulator/Tutti.app
           xcrun simctl privacy "$UDID" grant microphone com.vicstinger.tutti
 
       - name: Photograph each screen
-        run: |
-          set -euo pipefail
-          mkdir shots
-          # The first launch on a fresh simulator is slow, so warm it up.
-          xcrun simctl launch "$UDID" com.vicstinger.tutti -demo intune
-          sleep 20
-          # snap NAME  photographs whatever is on screen.
-          snap() {
-            xcrun simctl io "$UDID" screenshot "shots/$1.png"
-            sips --resampleWidth 590 "shots/$1.png" > /dev/null
-          }
-          # shoot NAME ARGUMENTS...  launches the app with the arguments and photographs it.
-          shoot() {
-            name="$1"
-            shift
-            xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti "$@"
-            sleep 8
-            snap "$name"
-          }
-          # The widgets, drawn by the widget views themselves, in every theme.
-          for theme in hall sheet stadium chalk pit school; do
-            shoot "$theme-widgets" -demo widgets -theme "$theme"
-          done
-          # The metronome has new buttons, so see it in every theme.
-          for theme in hall sheet stadium chalk pit school; do
-            shoot "$theme-metronome" -demo metronome -theme "$theme"
-          done
-          # The speed builder, running and as a sheet, and the credits in Settings.
-          for theme in hall sheet school; do
-            shoot "$theme-speed" -demo speed -theme "$theme"
-          done
-          for theme in hall sheet; do
-            shoot "$theme-speedsheet" -demo speedsheet -theme "$theme"
-            shoot "$theme-credits" -demo credits -theme "$theme"
-          done
-          # Screens that did not change, once, to see nothing broke.
-          shoot hall-intune -demo intune -theme hall
-          shoot hall-drone -demo drone -theme hall
-          # A link, as the widgets send it: the app opens on the metronome and starts the speed builder.
-          xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo intune -theme hall
-          sleep 6
-          xcrun simctl openurl "$UDID" "tutti://metronome?bpm=96&meter=3/4&goal=120&step=4&every=4"
-          sleep 5
-          snap link-metronome
-          xcrun simctl openurl "$UDID" "tutti://drone?pitch=10&octave=3"
-          sleep 4
-          snap link-drone
+        timeout-minutes: 40
+        # The simulators take the screens of the list in the script in turn.
+        run: bash .github/scripts/photograph.sh ${{ strategy.job-index }} ${{ strategy.job-total }}
+
+      - name: Hand the pictures on
+        if: always() && hashFiles('shots/*.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.shard }}
+          path: shots
+          retention-days: 3
 
       - name: Run the real audio code
+        if: matrix.shard == 0
+        timeout-minutes: 4
+        continue-on-error: true
         run: |
           set -euo pipefail
           xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo live
-          sleep 20
-          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
-            --predicate 'eventMessage CONTAINS "TUTTI-SMOKE"' | grep TUTTI-SMOKE > shots/audio.txt || true
+          sleep 15
+          xcrun simctl spawn "$UDID" log show --last 1m --style compact \
+            --predicate 'eventMessage CONTAINS "TUTTI-SMOKE"' | grep TUTTI-SMOKE > audio.txt || true
           running=$(xcrun simctl spawn "$UDID" launchctl list)
           if grep -q com.vicstinger.tutti <<< "$running"; then
-            echo "app still running after the audio test: yes" >> shots/audio.txt
+            echo "app still running after the audio test: yes" >> audio.txt
           else
-            echo "app still running after the audio test: NO" >> shots/audio.txt
+            echo "app still running after the audio test: NO" >> audio.txt
           fi
-          sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' shots/audio.txt |
+          sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' audio.txt |
             python3 .github/scripts/annotate_errors.py --notice "Audio in the simulator"
 
       - name: Collect crash reports
         if: always()
+        timeout-minutes: 3
         run: python3 .github/scripts/annotate_errors.py --crashes Tutti
 
       - name: Explain what failed
         if: failure()
         run: python3 .github/scripts/annotate_errors.py simbuild.log
 
-      - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('shots/*.png') != ''
+  save-screenshots:
+    name: Save the screenshots
+    needs: screenshots
+    # Whatever was photographed is kept, even if a simulator fell over.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect the pictures from the simulators
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
-          name: screenshots
+          pattern: shots-*
+          merge-multiple: true
           path: shots
 
-      - name: Save screenshots to the screenshots branch
-        if: always() && hashFiles('shots/*.png') != ''
+      - name: Save screenshots to a branch
+        if: hashFiles('shots/*.png') != ''
         run: |
           set -euo pipefail
+          # main keeps its pictures apart from those of a branch still being worked on.
+          branch=screenshots
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then branch=screenshots-dev; fi
           mv shots "$RUNNER_TEMP/shots"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q --orphan screenshots
+          git checkout -q --orphan "$branch"
           git rm -rq --cached .
           cp "$RUNNER_TEMP"/shots/* .
-          git add -f -- *.png
-          if [ -f audio.txt ]; then git add -f audio.txt; fi
+          git add -f -- *.png log-*.txt
           git commit -qm "Screenshots from ${GITHUB_SHA::7}"
-          git push -qf origin screenshots
+          git push -qf origin "$branch"

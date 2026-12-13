@@ -163,6 +163,7 @@ final class TunerModel {
     #if DEBUG
     /// Plays a scripted note into the display, for screenshots.
     func showDemo(midi: Int, cents: Double) {
+        demoTimer?.invalidate()
         status = .listening
         demoStep = 0
         demoTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in

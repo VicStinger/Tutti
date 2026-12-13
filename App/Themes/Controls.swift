@@ -93,6 +93,12 @@ struct ControlShape: InsettableShape {
         case chamfer
         /// Drawn in chalk.
         case sketch
+        /// Rounded at the top only, like a headstone.
+        case tombstone
+        /// Clipped at the left, like a gift tag.
+        case tag
+        /// An edge of shallow arches, like a doily.
+        case scallop
     }
 
     var cut: Cut
@@ -137,7 +143,63 @@ struct ControlShape: InsettableShape {
         case .sketch:
             let radius: CGFloat = min(11, min(box.width, box.height) / 2)
             return Sketch.rectangle(box, radius: radius)
+        case .tombstone:
+            let top: CGFloat = min(box.height * 0.5, box.width / 2)
+            let shape = UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: 3,
+                                               bottomTrailingRadius: 3, topTrailingRadius: top,
+                                               style: .continuous)
+            return shape.path(in: box)
+        case .tag:
+            let corner: CGFloat = min(box.height * 0.32, 14)
+            let small: CGFloat = 4
+            var path = Path()
+            path.move(to: CGPoint(x: box.minX + corner, y: box.minY))
+            path.addLine(to: CGPoint(x: box.maxX - small, y: box.minY))
+            path.addLine(to: CGPoint(x: box.maxX, y: box.minY + small))
+            path.addLine(to: CGPoint(x: box.maxX, y: box.maxY - small))
+            path.addLine(to: CGPoint(x: box.maxX - small, y: box.maxY))
+            path.addLine(to: CGPoint(x: box.minX + corner, y: box.maxY))
+            path.addLine(to: CGPoint(x: box.minX, y: box.maxY - corner))
+            path.addLine(to: CGPoint(x: box.minX, y: box.minY + corner))
+            path.closeSubpath()
+            return path
+        case .scallop:
+            return scalloped(box)
         }
+    }
+
+    /// Each edge is a row of arches, with a notch where one meets the next.
+    private func scalloped(_ box: CGRect) -> Path {
+        let bite: CGFloat = min(box.height * 0.1, 4.5)
+        let across: Int = max(3, Int((box.width / 20).rounded()))
+        let down: Int = max(2, Int((box.height / 20).rounded()))
+        var path = Path()
+
+        func edge(_ from: CGPoint, _ to: CGPoint, inward: CGPoint, arches: Int) {
+            let steps: Int = arches * 8
+            for step in 0...steps {
+                let t: Double = Double(step) / Double(steps)
+                let pull: CGFloat = bite * CGFloat(1 - abs(sin(Double.pi * Double(arches) * t)))
+                let x: CGFloat = from.x + (to.x - from.x) * CGFloat(t) + inward.x * pull
+                let y: CGFloat = from.y + (to.y - from.y) * CGFloat(t) + inward.y * pull
+                if path.isEmpty {
+                    path.move(to: CGPoint(x: x, y: y))
+                } else {
+                    path.addLine(to: CGPoint(x: x, y: y))
+                }
+            }
+        }
+
+        edge(CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY),
+             inward: CGPoint(x: 0, y: 1), arches: across)
+        edge(CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY),
+             inward: CGPoint(x: -1, y: 0), arches: down)
+        edge(CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY),
+             inward: CGPoint(x: 0, y: -1), arches: across)
+        edge(CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.minX, y: box.minY),
+             inward: CGPoint(x: 1, y: 0), arches: down)
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -149,6 +211,8 @@ struct MarkerShape: InsettableShape {
         case box
         case sketch
         case shield
+        /// One of the seasonal pictures.
+        case glyph(Glyph)
     }
 
     var kind: Kind
@@ -185,6 +249,8 @@ struct MarkerShape: InsettableShape {
             path.addQuadCurve(to: CGPoint(x: box.minX, y: waist), control: CGPoint(x: box.minX, y: hip))
             path.closeSubpath()
             return path
+        case .glyph(let glyph):
+            return glyph.path(in: box)
         }
     }
 }
@@ -226,7 +292,35 @@ struct Plate: View {
             shape.inset(by: -3).stroke(look.accent.opacity(0.6), lineWidth: 1.2)
         case .hall, .pit:
             EmptyView()
+        case .valentine:
+            // A row of lace dots inside the edge.
+            shape.inset(by: 4).stroke(look.onAccent.opacity(0.6),
+                                      style: StrokeStyle(lineWidth: 1.3, lineCap: .round, dash: [0.1, 4]))
+        case .stpatrick:
+            shape.inset(by: 4).stroke(look.onAccent.opacity(0.4), lineWidth: 1)
+        case .easter, .spring:
+            shape.inset(by: 2).fill(gloss)
+        case .july4:
+            shape.strokeBorder(Color.white, lineWidth: 2)
+        case .halloween, .autumn:
+            // Stitching.
+            shape.inset(by: 4).stroke(look.onAccent.opacity(0.5),
+                                      style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+        case .christmas:
+            shape.inset(by: 4).stroke(Color.white.opacity(0.75),
+                                      style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+        case .winter:
+            shape.inset(by: 2).fill(gloss)
+                .overlay(shape.inset(by: 4).stroke(Color.white.opacity(0.7), lineWidth: 1))
+        case .summer:
+            shape.inset(by: 4).stroke(look.onAccent.opacity(0.35), lineWidth: 1)
         }
+    }
+
+    /// The shine on the top half of a glossy button.
+    private var gloss: LinearGradient {
+        LinearGradient(colors: [Color.white.opacity(0.5), Color.white.opacity(0)],
+                       startPoint: .top, endPoint: .center)
     }
 }
 

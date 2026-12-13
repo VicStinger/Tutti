@@ -20,20 +20,6 @@ struct StageBackground: View {
     }
 }
 
-/// Repeatable randomness, so the scenery does not move about.
-struct Dice {
-    private var state: UInt64
-
-    init(seed: UInt64) {
-        state = seed &* 0x9E37_79B9_7F4A_7C15 | 1
-    }
-
-    mutating func next() -> Double {
-        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-        return Double(state >> 40) / 16_777_216
-    }
-}
-
 enum Backdrop {
     static func paint(_ look: Look, _ context: GraphicsContext, size: CGSize, scale: Double) {
         let width = Double(size.width)
@@ -45,6 +31,7 @@ enum Backdrop {
         case .chalk: blackboard(look, context, width, height, scale)
         case .pit: standLamps(look, context, width, height, scale)
         case .school: letterman(look, context, width, height, scale)
+        default: SeasonalScenery.paint(look, context, width, height, scale)
         }
     }
 
@@ -278,6 +265,8 @@ struct Wordmark: View {
                         .fill(look.accent)
                         .frame(height: 3)
                 }
+        default:
+            SeasonalWordmark(look: look, size: size)
         }
     }
 }
@@ -313,6 +302,8 @@ struct TabEdge: View {
                 Rectangle().fill(look.accent).frame(height: 3)
                 Rectangle().fill(Color.white.opacity(0.8)).frame(height: 1.5)
             }
+        default:
+            SeasonalEdge(look: look)
         }
     }
 }

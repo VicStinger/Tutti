@@ -4,25 +4,28 @@ import SwiftUI
 struct ThemeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable private var store = ThemeStore.shared
+    /// The seasonal themes that suit today, which get a badge.
+    private let inSeason: [ThemeID] = ThemeCalendar.inSeason(on: Date())
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { scroller in
                 ScrollView {
-                    VStack(spacing: 20) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
-                            ForEach(ThemeID.allCases, id: \.self) { id in
-                                card(id)
-                            }
-                        }
+                    VStack(alignment: .leading, spacing: 20) {
+                        heading("Band", note: "Made for rehearsals and concerts.", prominent: false)
+                        grid(ThemeGroup.band.themes)
                         if store.theme == .school {
                             schoolColours
                                 .id("colours")
                         }
+                        seasonal
                     }
                     .padding(16)
                 }
-                .onAppear { reveal(scroller) }
+                .onAppear {
+                    reveal(scroller)
+                    scrollForScreenshots(scroller)
+                }
                 .onChange(of: store.theme) { _, _ in reveal(scroller) }
             }
             .themedPage("Theme")
@@ -34,6 +37,63 @@ struct ThemeSheet: View {
         }
         .tint(Theme.accent)
         .preferredColorScheme(Theme.look.scheme)
+    }
+
+    /// Holidays and seasons, kept apart from the band's own themes.
+    private var seasonal: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Rectangle()
+                .fill(Theme.text.opacity(0.18))
+                .frame(height: 1)
+                .accessibilityHidden(true)
+            heading("Seasonal", note: "Holidays and the seasons. The ones that suit today are marked.",
+                    prominent: true)
+            subheading(ThemeGroup.holidays.title)
+            grid(ThemeGroup.holidays.themes)
+            subheading(ThemeGroup.seasons.title)
+                .id("seasons")
+            grid(ThemeGroup.seasons.themes)
+        }
+        .id("seasonal")
+    }
+
+    /// Debug builds only: a screenshot of the picker can start further down the list.
+    private func scrollForScreenshots(_ scroller: ScrollViewProxy) {
+        #if DEBUG
+        if let anchor = DemoFlags.pickerAnchor {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                scroller.scrollTo(anchor, anchor: .top)
+            }
+        }
+        #endif
+    }
+
+    private func heading(_ title: String, note: String, prominent: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(Theme.display(prominent ? 26 : 20, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(note)
+                .font(Theme.label(13))
+                .foregroundStyle(Theme.textSoft)
+        }
+    }
+
+    private func subheading(_ title: String) -> some View {
+        Text(title)
+            .font(Theme.display(17, weight: .semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.top, 2)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func grid(_ themes: [ThemeID]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
+            ForEach(themes, id: \.self) { id in
+                card(id)
+            }
+        }
     }
 
     /// The colour choices appear below the cards, so bring them into view.
@@ -49,6 +109,7 @@ struct ThemeSheet: View {
     private func card(_ id: ThemeID) -> some View {
         let look = Look(id, primary: store.primary, secondary: store.secondary)
         let chosen = store.theme == id
+        let suits = inSeason.contains(id)
         let frame = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return Button {
             store.theme = id
@@ -83,10 +144,21 @@ struct ThemeSheet: View {
                         .padding(6)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if suits {
+                    Text("In season")
+                        .font(look.label(10, weight: .bold))
+                        .foregroundStyle(look.onAccent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(look.accent, in: Capsule())
+                        .padding(6)
+                }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(id.name). \(id.summary)")
+        .accessibilityLabel(suits ? "\(id.name). \(id.summary). In season." : "\(id.name). \(id.summary)")
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
     }
 
