@@ -33,6 +33,14 @@ struct Room {
         context.fill(whole, with: .radialGradient(gradient, center: centre, startRadius: 0, endRadius: radius))
     }
 
+    /// A small soft light, such as a flame's glow. It only touches the square round it,
+    /// which is cheaper than a pool of light across the whole room.
+    func halo(at centre: CGPoint, radius: Double, colour: Color, strength: Double) {
+        let gradient = Gradient(colors: [colour.opacity(strength), colour.opacity(0)])
+        context.fill(Path.circle(center: centre, radius: radius),
+                     with: .radialGradient(gradient, center: centre, startRadius: 0, endRadius: radius))
+    }
+
     func disc(at centre: CGPoint, radius: Double, colour: Color) {
         context.fill(Path.circle(center: centre, radius: radius), with: .color(colour))
     }

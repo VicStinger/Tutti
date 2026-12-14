@@ -12,7 +12,10 @@ enum SeasonalScenery {
         case .easter: easter(room)
         case .july4: july4(room)
         case .halloween: halloween(room)
+        case .thanksgiving: thanksgiving(room)
+        case .hanukkah: hanukkah(room)
         case .christmas: christmas(room)
+        case .newyear: newYear(room)
         case .winter: winter(room)
         case .spring: spring(room)
         case .summer: summer(room)
@@ -152,6 +155,87 @@ enum SeasonalScenery {
         web(r)
     }
 
+    /// A harvest table in the late sun: a garland across the top, falling leaves, and pumpkins and corn at the foot.
+    private static func thanksgiving(_ r: Room) {
+        let look = r.look
+        let copper = Color(hex: 0xA8561A)
+        let leaves: [Color] = [look.accent, look.trim, look.second, copper]
+        r.sky([(look.lit, 0), (look.backdrop, 0.55), (look.deep, 1)])
+        r.glow(at: CGPoint(x: r.w * 0.5, y: r.h), radius: r.h * 0.5, colour: look.accent, strength: 0.1)
+
+        // Big pale leaves, as if pressed into the linen, and the small ones that are falling.
+        r.scatter(.leaf, count: 5, seed: 111, size: 150...240, colours: [look.accent], opacity: 0.05...0.09, tilt: 3)
+        r.scatter(.acorn, count: 4, seed: 112, size: 110...170, colours: [look.accentDeep], opacity: 0.04...0.07,
+                  tilt: 0.5)
+        r.scatter(.leaf, count: 26, seed: 113, size: 14...32, colours: leaves, opacity: 0.35...0.7, tilt: 3,
+                  detail: look.accentDeep)
+        r.scatter(.acorn, count: 8, seed: 114, size: 14...22, colours: [look.accentDeep, look.trim],
+                  opacity: 0.4...0.7, tilt: 0.6, detail: look.second)
+
+        // The garland across the top: leaves and acorns on a length of twine.
+        let hangs: [Hang] = [
+            Hang(glyph: .leaf, colour: look.accent, detail: look.accentDeep, size: 18, drop: 8),
+            Hang(glyph: .leaf, colour: look.trim, detail: look.accentDeep, size: 17, drop: 8),
+            Hang(glyph: .acorn, colour: look.accentDeep, detail: look.second, size: 14, drop: 9),
+            Hang(glyph: .leaf, colour: look.second, detail: look.accentDeep, size: 18, drop: 8),
+            Hang(glyph: .leaf, colour: copper, detail: look.accentDeep, size: 17, drop: 8),
+            Hang(glyph: .acorn, colour: look.trim, detail: look.second, size: 14, drop: 9),
+        ]
+        swag(r, from: CGPoint(x: -10 * r.s, y: 1 * r.s), to: CGPoint(x: r.w * 0.55, y: 1 * r.s), sag: 12,
+             count: 11, cord: look.second.opacity(0.9), hangs: hangs)
+        swag(r, from: CGPoint(x: r.w * 0.45, y: 1 * r.s), to: CGPoint(x: r.w + 10 * r.s, y: 1 * r.s), sag: 12,
+             count: 11, cord: look.second.opacity(0.9), hangs: hangs)
+
+        // The harvest: stubble fields, corn at both edges, and pumpkins on the ground.
+        r.hills(top: 0.935, rise: 8, length: 90, phase: 0.9, colour: look.second.opacity(0.4))
+        r.hills(top: 0.965, rise: 6, length: 70, phase: 2.4, colour: look.accentDeep.opacity(0.32))
+        cornStalk(r, x: r.w * 0.035, base: r.h * 0.97, height: 230, lean: 0.06)
+        cornStalk(r, x: r.w * 0.085, base: r.h * 0.975, height: 160, lean: 0.1)
+        cornStalk(r, x: r.w * 0.965, base: r.h * 0.97, height: 210, lean: -0.07)
+
+        let ground: Double = r.h * 0.972
+        let pumpkins: [(x: Double, size: Double)] = [(0.27, 50), (0.35, 34), (0.69, 44), (0.8, 30)]
+        for pumpkin in pumpkins {
+            let size: Double = pumpkin.size * r.s
+            r.context.stamp(.pumpkin, at: CGPoint(x: r.w * pumpkin.x, y: ground - size * 0.42), size: size,
+                            colour: look.accentLight, detail: look.accentDeep)
+        }
+        r.scatter(.leaf, count: 18, seed: 115, size: 12...24, ys: 0.94...0.995, colours: leaves,
+                  opacity: 0.75...1.0, tilt: 3, detail: look.accentDeep)
+    }
+
+    /// A blue night of stars, with a string of stars and dreidels across the top and a menorah, every light lit.
+    private static func hanukkah(_ r: Room) {
+        let look = r.look
+        r.sky([(look.deep, 0), (look.backdrop, 0.5), (look.lit, 1)])
+        r.glow(at: CGPoint(x: r.w * 0.5, y: r.h), radius: r.h * 0.5, colour: look.trim, strength: 0.16)
+        r.specks(count: 90, seed: 121, size: 1...2.8, ys: 0...0.8, colour: Color.white, opacity: 0.2...0.7)
+        r.scatter(.sparkle, count: 16, seed: 122, size: 7...14, ys: 0...0.75, colours: [Color.white, look.accent],
+                  opacity: 0.4...0.9)
+        r.scatter(.starOfDavid, count: 3, seed: 123, size: 150...230, colours: [Color.white], opacity: 0.04...0.07,
+                  tilt: 0.4)
+        r.scatter(.starOfDavid, count: 14, seed: 124, size: 12...26, ys: 0.05...0.85,
+                  colours: [look.accent, look.second], opacity: 0.2...0.5, tilt: 0.5)
+        r.scatter(.dreidel, count: 6, seed: 125, size: 22...38, ys: 0.05...0.8, colours: [look.accent, look.trim],
+                  opacity: 0.25...0.5, tilt: 0.6)
+        r.scatter(.coin, count: 6, seed: 126, size: 12...20, ys: 0.05...0.8, colours: [look.trim],
+                  opacity: 0.35...0.6, detail: Color(hex: 0x9A6700))
+
+        // A string of stars and dreidels across the top.
+        let hangs: [Hang] = [
+            Hang(glyph: .starOfDavid, colour: look.accent, detail: look.backdrop, size: 16, drop: 9),
+            Hang(glyph: .starOfDavid, colour: look.second, detail: look.backdrop, size: 14, drop: 8),
+            Hang(glyph: .dreidel, colour: look.trim, detail: Color(hex: 0x9A6700), size: 17, drop: 10),
+            Hang(glyph: .starOfDavid, colour: Color.white, detail: look.backdrop, size: 15, drop: 8),
+        ]
+        swag(r, from: CGPoint(x: -10 * r.s, y: 1 * r.s), to: CGPoint(x: r.w * 0.55, y: 1 * r.s), sag: 12,
+             count: 10, cord: look.accent.opacity(0.7), hangs: hangs)
+        swag(r, from: CGPoint(x: r.w * 0.45, y: 1 * r.s), to: CGPoint(x: r.w + 10 * r.s, y: 1 * r.s), sag: 12,
+             count: 10, cord: look.accent.opacity(0.7), hangs: hangs)
+
+        menorah(r, centre: r.w * 0.5, holders: r.h - 112 * r.s)
+    }
+
     /// Evergreens in the snow, a string of lights across the top, and a tree dressed for the day.
     private static func christmas(_ r: Room) {
         let look = r.look
@@ -175,6 +259,41 @@ enum SeasonalScenery {
                  count: 9, colours: bulbs, wire: look.text.opacity(0.35))
         r.lights(from: CGPoint(x: r.w * 0.45, y: 1 * r.s), to: CGPoint(x: r.w + 10 * r.s, y: 1 * r.s), sag: 9,
                  count: 9, colours: bulbs, wire: look.text.opacity(0.35))
+    }
+
+    /// Midnight in the city: fireworks, gold and silver confetti, and the ball waiting at the top of its pole.
+    private static func newYear(_ r: Room) {
+        let look = r.look
+        let night = Color(hex: 0x050609)
+        r.sky([(look.deep, 0), (look.backdrop, 0.55), (look.lit, 1)])
+        r.glow(at: CGPoint(x: r.w * 0.5, y: r.h), radius: r.h * 0.5, colour: look.accent, strength: 0.14)
+        r.specks(count: 70, seed: 131, size: 1...2.6, ys: 0...0.7, colour: look.text, opacity: 0.15...0.6)
+        r.burst(at: CGPoint(x: r.w * 0.2, y: r.h * 0.2), radius: 72, colour: look.accent, accent: Color.white, rays: 18)
+        r.burst(at: CGPoint(x: r.w * 0.84, y: r.h * 0.13), radius: 58, colour: look.second, accent: Color.white,
+                rays: 16)
+        r.scatter(.sparkle, count: 18, seed: 132, size: 6...13, ys: 0...0.75,
+                  colours: [look.accent, look.trim, Color.white], opacity: 0.4...0.9)
+        r.scatter(.confetti, count: 46, seed: 133, size: 8...15,
+                  colours: [look.accent, look.trim, look.second, Color(hex: 0x6EF3C5)], opacity: 0.45...0.85,
+                  tilt: 3)
+
+        let base: Double = r.h * 0.975
+        skyline(r, base: base, colour: night)
+
+        // The ball, at the top of its pole above the rooftops.
+        let pole: Double = r.w * 0.78
+        let top: Double = r.h * 0.77
+        var mast = Path()
+        mast.move(to: CGPoint(x: pole, y: base - 30 * r.s))
+        mast.addLine(to: CGPoint(x: pole, y: top))
+        r.context.stroke(mast, with: .color(look.trim.opacity(0.9)), lineWidth: max(1, 2 * r.s))
+        let ball = CGPoint(x: pole, y: top - 13 * r.s)
+        r.halo(at: ball, radius: 52 * r.s, colour: look.accent, strength: 0.42)
+        r.context.stamp(.ball, at: ball, size: 30 * r.s, colour: look.trim, detail: night.opacity(0.85))
+        r.context.stamp(.sparkle, at: CGPoint(x: pole + 20 * r.s, y: top - 28 * r.s), size: 11 * r.s,
+                        colour: Color.white)
+        r.context.stamp(.sparkle, at: CGPoint(x: pole - 18 * r.s, y: top - 8 * r.s), size: 8 * r.s,
+                        colour: look.accent)
     }
 
     // MARK: Seasons
@@ -308,6 +427,157 @@ enum SeasonalScenery {
     }
 
     // MARK: Pieces
+
+    /// A picture hung from a cord, and where it hangs.
+    private struct Hang {
+        let glyph: Glyph
+        let colour: Color
+        let detail: Color?
+        let size: Double
+        /// How far below the cord its middle sits.
+        let drop: Double
+    }
+
+    /// A cord swagged between two points with a picture hung from it every so often.
+    private static func swag(_ r: Room, from a: CGPoint, to b: CGPoint, sag: Double, count: Int, cord: Color,
+                             hangs: [Hang]) {
+        guard !hangs.isEmpty else { return }
+        let dip: Double = sag * r.s
+        let control = CGPoint(x: (Double(a.x) + Double(b.x)) / 2, y: (Double(a.y) + Double(b.y)) / 2 + dip * 2)
+        var line = Path()
+        line.move(to: a)
+        line.addQuadCurve(to: b, control: control)
+        r.context.stroke(line, with: .color(cord), lineWidth: max(1, 1.6 * r.s))
+
+        for k in 0..<count {
+            let t: Double = (Double(k) + 0.5) / Double(count)
+            let spot = r.along(a, control, b, t)
+            let hang: Hang = hangs[k % hangs.count]
+            let place = CGPoint(x: Double(spot.x), y: Double(spot.y) + hang.drop * r.s)
+            // A leaf's stem is at its foot, so it is turned over to hang by it.
+            let turn: Double
+            if hang.glyph == .leaf {
+                turn = Double.pi + wobble(k, 21) * 0.5
+            } else {
+                turn = wobble(k, 22) * 0.4
+            }
+            r.context.stamp(hang.glyph, at: place, size: hang.size * r.s, turn: turn,
+                            colour: hang.colour, detail: hang.detail)
+        }
+    }
+
+    /// A stalk of corn with arching leaves and an ear.
+    private static func cornStalk(_ r: Room, x: Double, base: Double, height: Double, lean: Double) {
+        let tall: Double = height * r.s
+        let green = Color(hex: 0x8A9A3B)
+        let foot = CGPoint(x: x, y: base)
+        let bend = CGPoint(x: x + lean * tall * 0.1, y: base - tall * 0.6)
+        let top = CGPoint(x: x + lean * tall, y: base - tall)
+
+        var stalk = Path()
+        stalk.move(to: foot)
+        stalk.addQuadCurve(to: top, control: bend)
+        r.context.stroke(stalk, with: .color(green), style: StrokeStyle(lineWidth: max(1.5, 3.4 * r.s), lineCap: .round))
+
+        var blades = Path()
+        for k in 0..<6 {
+            let t: Double = 0.22 + Double(k) * 0.12
+            let from = r.along(foot, bend, top, t)
+            let side: Double = k % 2 == 0 ? 1 : -1
+            let reach: Double = tall * (0.34 - Double(k) * 0.03)
+            let tip = CGPoint(x: Double(from.x) + side * reach, y: Double(from.y) + reach * 0.35)
+            let arch = CGPoint(x: Double(from.x) + side * reach * 0.55, y: Double(from.y) - reach * 0.32)
+            blades.move(to: from)
+            blades.addQuadCurve(to: tip, control: arch)
+        }
+        r.context.stroke(blades, with: .color(green), style: StrokeStyle(lineWidth: max(1.2, 3 * r.s), lineCap: .round))
+
+        // The ear, in its husk, a little below the middle.
+        let ear = r.along(foot, bend, top, 0.5)
+        let across: Double = 4.5 * r.s
+        let long: Double = 20 * r.s
+        let left: Double = Double(ear.x) + 2 * r.s
+        let upper: Double = Double(ear.y) - long / 2
+        r.fill(Path(ellipseIn: CGRect(x: left, y: upper, width: across * 2, height: long)), Color(hex: 0xE9B949))
+        var husk = Path()
+        husk.move(to: CGPoint(x: left + across, y: upper + long))
+        husk.addQuadCurve(to: CGPoint(x: left + across, y: upper + long * 0.18),
+                          control: CGPoint(x: left - across * 0.9, y: upper + long / 2))
+        r.context.stroke(husk, with: .color(green), style: StrokeStyle(lineWidth: max(1.2, 2.4 * r.s), lineCap: .round))
+    }
+
+    /// A menorah with its nine lights lit: eight arms and the helper candle in the middle, standing
+    /// so that its arms rise out of the bar at the foot of the screen.
+    private static func menorah(_ r: Room, centre: Double, holders: Double) {
+        let look = r.look
+        let u: Double = r.s
+        let gap: Double = min(r.w * 0.64, 270 * u) / 8.4
+        let bowl: Double = 30 * u
+        let silver: Color = look.accent.opacity(0.92)
+
+        // The stem, and four arms on each side, each a half ellipse that meets the stem low down.
+        var frame = Path()
+        frame.move(to: CGPoint(x: centre, y: holders - 16 * u))
+        frame.addLine(to: CGPoint(x: centre, y: holders + bowl + 40 * u))
+        for reach in 1...4 {
+            for side in [-1.0, 1.0] {
+                let wide: Double = Double(reach) * gap
+                for step in 0...16 {
+                    let t: Double = Double(step) / 16 * Double.pi / 2
+                    let point = CGPoint(x: centre + side * wide * sin(t), y: holders + bowl * cos(t))
+                    if step == 0 {
+                        frame.move(to: point)
+                    } else {
+                        frame.addLine(to: point)
+                    }
+                }
+            }
+        }
+        r.context.stroke(frame, with: .color(silver), style: StrokeStyle(lineWidth: max(1.6, 3.4 * u), lineCap: .round))
+
+        // The candles, the helper a little higher than the rest, each with a flame and its glow.
+        for light in -4...4 {
+            let x: Double = centre + Double(light) * gap
+            let seat: Double = light == 0 ? holders - 16 * u : holders
+            let height: Double = (light == 0 ? 18 : 15) * u
+            r.fill(Path(roundedRect: CGRect(x: x - 5.5 * u, y: seat - 1 * u, width: 11 * u, height: 3.2 * u),
+                        cornerRadius: 1.4 * u), silver)
+            r.fill(Path(roundedRect: CGRect(x: x - 2.6 * u, y: seat - height, width: 5.2 * u, height: height),
+                        cornerRadius: 1.2 * u), Color.white.opacity(0.94))
+            let flame = CGPoint(x: x, y: seat - height - 8 * u)
+            r.halo(at: flame, radius: 26 * u, colour: look.trim, strength: 0.5)
+            r.context.stamp(.flame, at: flame, size: 16 * u, colour: look.trim, detail: Color(hex: 0xFFF6D0))
+        }
+    }
+
+    /// A city skyline in silhouette with some of its windows lit.
+    private static func skyline(_ r: Room, base: Double, colour: Color) {
+        let look = r.look
+        let u: Double = r.s
+        var dice = Dice(seed: 134)
+        var towers = Path()
+        var windows = Path()
+        var x: Double = -4 * u
+        while x < r.w {
+            let wide: Double = dice.between(20, 38) * u
+            let tall: Double = dice.between(18, 64) * u
+            towers.addRect(CGRect(x: x, y: base - tall, width: wide, height: tall + 8 * u))
+            var wy: Double = base - tall + 6 * u
+            while wy < base - 4 * u {
+                var wx: Double = x + 4 * u
+                while wx < x + wide - 5 * u {
+                    if dice.next() < 0.45 {
+                        windows.addRect(CGRect(x: wx, y: wy, width: 2.4 * u, height: 3 * u))
+                    }
+                    wx += 6 * u
+                }
+                wy += 8 * u
+            }
+            x += wide + dice.between(0, 3) * u
+        }
+        r.fill(towers, colour)
+        r.fill(windows, look.accent.opacity(0.7))
+    }
 
     /// A fringe of grass along the bottom.
     private static func grass(_ r: Room, base: Double, tall: ClosedRange<Double>, colour: Color, seed: UInt64) {

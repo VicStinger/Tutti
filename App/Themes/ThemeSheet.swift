@@ -19,6 +19,7 @@ struct ThemeSheet: View {
                                 .id("colours")
                         }
                         seasonal
+                        appIcons
                     }
                     .padding(16)
                 }
@@ -39,13 +40,17 @@ struct ThemeSheet: View {
         .preferredColorScheme(Theme.look.scheme)
     }
 
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.text.opacity(0.18))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+
     /// Holidays and seasons, kept apart from the band's own themes.
     private var seasonal: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Rectangle()
-                .fill(Theme.text.opacity(0.18))
-                .frame(height: 1)
-                .accessibilityHidden(true)
+            divider
             heading("Seasonal", note: "Holidays and the seasons. The ones that suit today are marked.",
                     prominent: true)
             subheading(ThemeGroup.holidays.title)
@@ -57,12 +62,30 @@ struct ThemeSheet: View {
         .id("seasonal")
     }
 
+    /// The icon on the home screen: one for every theme, to use with any theme.
+    private var appIcons: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            divider
+            heading("App icon", note: "Pick the icon on your home screen. Every theme has one, and any goes with any theme.",
+                    prominent: true)
+            AppIconPicker()
+            Text("iOS shows a short notice when the icon changes.")
+                .font(Theme.label(12))
+                .foregroundStyle(Theme.textSoft)
+        }
+        .id("icons")
+    }
+
     /// Debug builds only: a screenshot of the picker can start further down the list.
     private func scrollForScreenshots(_ scroller: ScrollViewProxy) {
         #if DEBUG
         if let anchor = DemoFlags.pickerAnchor {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                scroller.scrollTo(anchor, anchor: .top)
+                if let theme = ThemeID(rawValue: anchor) {
+                    scroller.scrollTo(theme, anchor: .center)
+                } else {
+                    scroller.scrollTo(anchor, anchor: .top)
+                }
             }
         }
         #endif

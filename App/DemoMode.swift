@@ -5,6 +5,8 @@ import UIKit
 enum DemoFlags {
     /// Where the theme picker should start: the id of a part of its list.
     static var pickerAnchor: String?
+    /// The theme whose icon the picker shows as the one in use, in place of the real one.
+    static var shownIcon: ThemeID?
     /// The last command read from Documents/demo.txt, so each one is only acted on once.
     static var lastCommand = ""
 
@@ -16,7 +18,7 @@ enum DemoFlags {
 }
 
 extension AppModel {
-    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|speed|
+    /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|pickerlate|pickericons|speed|
     /// speedsheet|credits|widgets|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
     /// `-demo watch` opens the app and then follows commands written to Documents/demo.txt, one line each,
     /// as `NUMBER SCREEN THEME [COLORS]`, so a single launch can be photographed on many screens,
@@ -50,6 +52,7 @@ extension AppModel {
             showingWidgetGallery = false
             demoShowsCredits = false
             DemoFlags.pickerAnchor = nil
+            DemoFlags.shownIcon = nil
             metronome.stop()
             drone.stop()
         }
@@ -116,12 +119,21 @@ extension AppModel {
             tab = .tuner
             // After the one before has finished going away: a cover asked for too soon is dropped.
             after(1.4) { self.showingWidgetGallery = true }
-        case "picker", "pickerholidays", "pickerseasons":
+        case "picker", "pickerholidays", "pickerseasons", "pickericons", "pickerlate":
             tab = .tuner
             tuner.showDemo(midi: 58, cents: 0.8)
             if demo == "pickerholidays" { DemoFlags.pickerAnchor = "seasonal" }
             if demo == "pickerseasons" { DemoFlags.pickerAnchor = "seasons" }
+            // The cards of the holidays that come late in the year: the picker scrolls to a theme's own card.
+            if demo == "pickerlate" { DemoFlags.pickerAnchor = ThemeID.hanukkah.rawValue }
+            if demo == "pickericons" {
+                DemoFlags.pickerAnchor = "icons"
+                // The icon in use is the one that goes with the theme, so the tick shows on a themed icon.
+                DemoFlags.shownIcon = ThemeID(rawValue: theme ?? "hall")
+            }
             after(1) { self.choosingTheme = true }
+        case "icontest":
+            runIconSmokeTest()
         case "linkmetronome":
             tab = .tuner
             tuner.showDemo(midi: 58, cents: 0.8)
@@ -178,6 +190,28 @@ extension AppModel {
         settings.rampStep = 4
         settings.rampBars = 4
         settings.rampOn = true
+    }
+
+    /// Asks the system to change the icon, as the picker does, and reports how that went.
+    private func runIconSmokeTest() {
+        let app = UIApplication.shared
+        NSLog("TUTTI-SMOKE icons supported=%ld alternates=%ld now=%@", app.supportsAlternateIcons ? 1 : 0,
+              AppIcons.alternateNames.count, app.alternateIconName ?? "none")
+        let name = AppIcons.alternateName(for: .christmas) ?? "none"
+        Task { @MainActor in
+            do {
+                try await app.setAlternateIconName(name)
+                NSLog("TUTTI-SMOKE icons changed to=%@ now=%@", name, app.alternateIconName ?? "none")
+            } catch {
+                NSLog("TUTTI-SMOKE icons change to=%@ FAILED %@", name, String(describing: error))
+            }
+            do {
+                try await app.setAlternateIconName(nil)
+                NSLog("TUTTI-SMOKE icons changed back now=%@", app.alternateIconName ?? "none")
+            } catch {
+                NSLog("TUTTI-SMOKE icons change back FAILED %@", String(describing: error))
+            }
+        }
     }
 
     /// Starts the metronome, drone and microphone for real.

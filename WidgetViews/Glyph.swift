@@ -38,6 +38,13 @@ enum Glyph: Equatable {
     case drop
     case shamrock
     case sparkle
+    case acorn
+    case feather
+    case starOfDavid
+    case dreidel
+    case flame
+    case ball
+    case confetti
 
     /// A snowflake is made of lines; everything else is a filled shape.
     var isLine: Bool { self == .snowflake }
@@ -189,6 +196,50 @@ enum Glyph: Equatable {
             let stem: [(Double, Double)] = [(0.47, 0.5), (0.53, 0.5), (0.56, 0.8), (0.62, 0.96), (0.56, 0.98), (0.5, 0.82)]
             path.addPath(box.polygon(stem))
             return path
+
+        case .acorn:
+            return Glyph.acorn(box)
+
+        case .feather:
+            return Glyph.feather(box)
+
+        case .starOfDavid:
+            // Two triangles, one pointing up and one down.
+            var path = Path()
+            for start in [-Double.pi / 2, Double.pi / 2] {
+                var corners: [(Double, Double)] = []
+                for k in 0..<3 {
+                    let angle: Double = start + Double(k) * 2 * Double.pi / 3
+                    corners.append((0.5 + 0.5 * cos(angle), 0.5 + 0.5 * sin(angle)))
+                }
+                path.addPath(box.polygon(corners))
+            }
+            return path
+
+        case .dreidel:
+            // A spinning top: a knob, a stem, a square body and a point.
+            var path = Path()
+            path.addPath(box.ellipse(0.5, 0.06, 0.055, 0.055))
+            let stem: [(Double, Double)] = [(0.47, 0.06), (0.53, 0.06), (0.53, 0.2), (0.47, 0.2)]
+            path.addPath(box.polygon(stem))
+            let body: [(Double, Double)] = [(0.17, 0.2), (0.83, 0.2), (0.83, 0.5), (0.5, 0.99), (0.17, 0.5)]
+            path.addPath(box.polygon(body))
+            return path
+
+        case .flame:
+            return box.polygon(Glyph.flameOutline(width: 0.36, top: 0, bottom: 1, lean: 0.12))
+
+        case .ball:
+            // A mirror ball on its hook.
+            var path = Path()
+            path.addPath(box.ellipse(0.5, 0.54, 0.46, 0.46))
+            let hook: [(Double, Double)] = [(0.45, 0.07), (0.45, 0.0), (0.55, 0.0), (0.55, 0.07)]
+            path.addPath(box.polygon(hook))
+            return path
+
+        case .confetti:
+            let piece: [(Double, Double)] = [(0.14, 0.32), (0.86, 0.32), (0.86, 0.68), (0.14, 0.68)]
+            return box.polygon(piece)
         }
     }
 
@@ -228,6 +279,66 @@ enum Glyph: Equatable {
                 ring.append((0.5 + 0.34 * cos(angle), 0.5 + 0.34 * sin(angle)))
             }
             lines.addPath(box.line(ring))
+        case .acorn:
+            // Where the cap meets the nut, and the cap's scales.
+            var seam: [(Double, Double)] = []
+            for step in 0...16 {
+                let t: Double = Double(step) / 16
+                seam.append((0.1 + t * 0.8, 0.40 + 0.07 * sin(t * Double.pi)))
+            }
+            lines.addPath(box.line(seam))
+            let scales: [[(Double, Double)]] = [
+                [(0.2, 0.36), (0.40, 0.14)], [(0.32, 0.38), (0.58, 0.10)], [(0.48, 0.40), (0.74, 0.14)],
+                [(0.64, 0.38), (0.84, 0.24)], [(0.8, 0.36), (0.60, 0.14)], [(0.68, 0.38), (0.42, 0.10)],
+                [(0.52, 0.40), (0.26, 0.14)], [(0.36, 0.38), (0.16, 0.24)],
+            ]
+            for stroke in scales {
+                lines.addPath(box.line(stroke))
+            }
+        case .feather:
+            // The shaft, and the barbs sweeping up and out from it.
+            var shaft: [(Double, Double)] = []
+            for y in [0.97, 0.8, 0.6, 0.4, 0.2, 0.07] {
+                shaft.append((Glyph.featherCentre(y), y))
+            }
+            lines.addPath(box.line(shaft))
+            let barbs: [(Double, Double)] = [(0.72, 0.17), (0.6, 0.22), (0.48, 0.25), (0.36, 0.25), (0.24, 0.2), (0.14, 0.13)]
+            for (y, reach) in barbs {
+                for side in [-1.0, 1.0] {
+                    let from: (Double, Double) = (Glyph.featherCentre(y), y)
+                    let to: (Double, Double) = (Glyph.featherCentre(y - 0.13) + side * reach, y - 0.13)
+                    lines.addPath(box.line([from, to]))
+                }
+            }
+        case .starOfDavid:
+            // The hexagon where the two triangles cross.
+            var ring: [(Double, Double)] = []
+            let reach: Double = 0.5 / Double(3).squareRoot()
+            for k in 0...6 {
+                let angle: Double = Double(k) * Double.pi / 3
+                ring.append((0.5 + reach * cos(angle), 0.5 + reach * sin(angle)))
+            }
+            lines.addPath(box.line(ring))
+        case .dreidel:
+            lines.addPath(box.line([(0.17, 0.34), (0.83, 0.34)]))
+            lines.addPath(box.line([(0.5, 0.34), (0.5, 0.9)]))
+        case .flame:
+            // The paler core.
+            fills.addPath(box.polygon(Glyph.flameOutline(width: 0.17, top: 0.44, bottom: 0.94, lean: 0.02)))
+        case .ball:
+            // The mirrored squares: lines of latitude and longitude.
+            for offset in [-0.30, -0.15, 0.0, 0.15, 0.30] {
+                let half: Double = (0.46 * 0.46 - offset * offset).squareRoot() * 0.97
+                lines.addPath(box.line([(0.5 - half, 0.54 + offset), (0.5 + half, 0.54 + offset)]))
+            }
+            for across in [0.17, 0.33] {
+                var ring: [(Double, Double)] = []
+                for step in 0...36 {
+                    let angle: Double = Double(step) / 36 * 2 * Double.pi
+                    ring.append((0.5 + across * cos(angle), 0.54 + 0.4462 * sin(angle)))
+                }
+                lines.addPath(box.line(ring))
+            }
         default:
             break
         }
@@ -253,6 +364,82 @@ enum Glyph: Equatable {
             points.append((x + u * c - v * s, y + u * s + v * c))
         }
         return box.polygon(points)
+    }
+
+    /// An acorn: a pointed nut under a scaly cap, with a stem.
+    private static func acorn(_ box: UnitBox) -> Path {
+        var path = Path()
+
+        // The nut, down one side to its point and up the other.
+        var nut: [(Double, Double)] = []
+        for step in 0...20 {
+            let u: Double = Double(step) / 20
+            let wide: Double = 0.30 * max(0.0, 1 - pow(u, 2.3)).squareRoot()
+            nut.append((0.5 + wide, 0.40 + u * 0.585))
+        }
+        for step in stride(from: 19, through: 0, by: -1) {
+            let u: Double = Double(step) / 20
+            let wide: Double = 0.30 * max(0.0, 1 - pow(u, 2.3)).squareRoot()
+            nut.append((0.5 - wide, 0.40 + u * 0.585))
+        }
+        path.addPath(box.polygon(nut))
+
+        // The cap: a dome whose lower lip bulges a little over the nut.
+        var cap: [(Double, Double)] = []
+        for step in 0...20 {
+            let angle: Double = Double.pi + Double(step) / 20 * Double.pi
+            cap.append((0.5 + 0.41 * cos(angle), 0.40 + 0.29 * sin(angle)))
+        }
+        for step in 0...16 {
+            let t: Double = Double(step) / 16
+            cap.append((0.91 - t * 0.82, 0.40 + 0.07 * sin(t * Double.pi)))
+        }
+        path.addPath(box.polygon(cap))
+
+        let stem: [(Double, Double)] = [(0.455, 0.14), (0.47, 0.01), (0.56, 0.01), (0.545, 0.14)]
+        path.addPath(box.polygon(stem))
+        return path
+    }
+
+    /// Where the middle of a feather is, `y` of the way down: it leans a little to the right at the tip.
+    private static func featherCentre(_ y: Double) -> Double {
+        0.5 + 0.07 * pow(1 - y, 1.6) - 0.02
+    }
+
+    /// A feather, tip at the top and quill at the foot.
+    private static func feather(_ box: UnitBox) -> Path {
+        var right: [(Double, Double)] = []
+        var left: [(Double, Double)] = []
+        for step in 0...24 {
+            let y: Double = 0.02 + Double(step) / 24 * 0.80
+            let u: Double = (y - 0.02) / 0.80
+            let wide: Double = 0.30 * pow(max(0.0, sin(Double.pi * pow(u, 0.72))), 0.85)
+            let middle: Double = Glyph.featherCentre(y)
+            right.append((middle + wide, y))
+            left.append((middle - wide, y))
+        }
+        var path = Path()
+        path.addPath(box.polygon(right + Array(left.reversed())))
+        let top: Double = Glyph.featherCentre(0.78)
+        let foot: Double = Glyph.featherCentre(1.0)
+        let quill: [(Double, Double)] = [(top - 0.018, 0.78), (top + 0.018, 0.78), (foot + 0.012, 1.0), (foot - 0.012, 1.0)]
+        path.addPath(box.polygon(quill))
+        return path
+    }
+
+    /// A candle flame between `top` and `bottom`: round at the foot, drawn out to a tip that curls to the right.
+    private static func flameOutline(width: Double, top: Double, bottom: Double, lean: Double) -> [(Double, Double)] {
+        var right: [(Double, Double)] = []
+        var left: [(Double, Double)] = []
+        for step in 0...24 {
+            let u: Double = Double(step) / 24
+            let y: Double = top + u * (bottom - top)
+            let wide: Double = width * pow(u, 1.1) * max(0.0, 1 - pow(u, 4)).squareRoot()
+            let curl: Double = lean * pow(1 - u, 2.2)
+            right.append((0.5 + curl + wide, y))
+            left.append((0.5 + curl - wide, y))
+        }
+        return right + Array(left.dropFirst().dropLast().reversed())
     }
 
     private static func snowflakeLines(_ box: UnitBox) -> Path {

@@ -20,6 +20,9 @@ enum Typeface {
         "GillSans", "GillSans-SemiBold", "GillSans-BoldItalic",
         "Futura-Medium", "Futura-Bold",
         "IowanOldStyle-Roman", "IowanOldStyle-Bold", "IowanOldStyle-BoldItalic",
+        "Marion-Regular", "Marion-Bold",
+        "TrebuchetMS", "TrebuchetMS-Bold",
+        "Didot", "Didot-Bold", "AvenirNext-Medium", "AvenirNext-DemiBold",
     ]
 
     private static func isStrong(_ weight: Font.Weight) -> Bool {
@@ -41,7 +44,10 @@ enum Typeface {
         case .easter: return .custom("ArialRoundedMTBold", fixedSize: size)
         case .july4: return .custom("Superclarendon-Black", fixedSize: size * 0.95)
         case .halloween: return .custom("AmericanTypewriter-CondensedBold", fixedSize: size * 1.08)
+        case .thanksgiving: return .custom("Marion-Bold", fixedSize: size * 1.06)
+        case .hanukkah: return .custom("TrebuchetMS-Bold", fixedSize: size * 0.98)
         case .christmas: return .custom("Palatino-Bold", fixedSize: size * 1.04)
+        case .newyear: return .custom("Didot-Bold", fixedSize: size * 1.02)
         case .winter: return .custom("Optima-Bold", fixedSize: size * 1.04)
         case .spring: return .custom("GillSans-SemiBold", fixedSize: size * 1.1)
         case .summer: return .custom("Futura-Bold", fixedSize: size)
@@ -66,7 +72,10 @@ enum Typeface {
         case .easter: return .system(size: size, weight: weight, design: .rounded)
         case .july4: return .custom(strong ? "Superclarendon-Bold" : "Superclarendon-Regular", fixedSize: size * 0.96)
         case .halloween: return .custom(strong ? "AmericanTypewriter-Bold" : "AmericanTypewriter", fixedSize: size * 0.98)
+        case .thanksgiving: return .custom(strong ? "Marion-Bold" : "Marion-Regular", fixedSize: size * 1.1)
+        case .hanukkah: return .custom(strong ? "TrebuchetMS-Bold" : "TrebuchetMS", fixedSize: size * 1.0)
         case .christmas: return .custom(strong ? "Palatino-Bold" : "Palatino-Roman", fixedSize: size * 1.06)
+        case .newyear: return .custom(strong ? "AvenirNext-DemiBold" : "AvenirNext-Medium", fixedSize: size * 1.02)
         case .winter: return .custom(strong ? "Optima-Bold" : "Optima-Regular", fixedSize: size * 1.06)
         case .spring: return .custom(strong ? "GillSans-SemiBold" : "GillSans", fixedSize: size * 1.1)
         case .summer: return .custom(strong ? "Futura-Bold" : "Futura-Medium", fixedSize: size)

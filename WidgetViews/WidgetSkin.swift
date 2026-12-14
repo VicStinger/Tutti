@@ -73,10 +73,11 @@ struct WidgetSkin {
         case .school: return 5
         case .valentine, .winter: return 12
         case .stpatrick: return 8
-        case .easter, .summer: return 16
+        case .easter, .summer, .newyear: return 16
         case .july4: return 3
         case .halloween, .spring: return 10
-        case .christmas, .autumn: return 6
+        case .thanksgiving: return 14
+        case .christmas, .autumn, .hanukkah: return 6
         }
     }
 
@@ -88,11 +89,12 @@ struct WidgetSkin {
         case .chalk: return text.opacity(0.05)
         case .pit: return surface
         case .school: return text.opacity(0.1)
-        case .valentine, .easter, .winter, .spring: return well.opacity(0.78)
+        case .valentine, .easter, .winter, .spring, .thanksgiving: return well.opacity(0.78)
         case .stpatrick, .halloween: return well.opacity(0.7)
         case .july4: return well.opacity(0.6)
-        case .christmas, .autumn: return text.opacity(0.07)
+        case .christmas, .autumn, .newyear: return text.opacity(0.07)
         case .summer: return text.opacity(0.08)
+        case .hanukkah: return text.opacity(0.09)
         }
     }
 
@@ -104,9 +106,9 @@ struct WidgetSkin {
         case .chalk: return text.opacity(0.7)
         case .pit: return accentDeep.opacity(0.8)
         case .school: return accent.opacity(0.75)
-        case .valentine, .autumn: return accent.opacity(0.55)
-        case .stpatrick, .spring, .christmas, .summer: return accent.opacity(0.6)
-        case .easter: return accent.opacity(0.5)
+        case .valentine, .autumn, .newyear: return accent.opacity(0.55)
+        case .stpatrick, .spring, .christmas, .summer, .hanukkah: return accent.opacity(0.6)
+        case .easter, .thanksgiving: return accent.opacity(0.5)
         case .july4: return Color.white.opacity(0.75)
         case .halloween: return accent.opacity(0.7)
         case .winter: return accent.opacity(0.4)
@@ -120,9 +122,9 @@ struct WidgetSkin {
         case .chalk: return 1.6
         case .stadium, .school, .july4: return 2
         case .valentine: return 1.4
-        case .stpatrick, .easter, .christmas, .summer, .autumn, .spring: return 1.5
+        case .stpatrick, .easter, .christmas, .summer, .autumn, .spring, .thanksgiving, .hanukkah: return 1.5
         case .halloween: return 1.6
-        case .winter: return 1.2
+        case .winter, .newyear: return 1.2
         }
     }
 }

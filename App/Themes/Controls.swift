@@ -302,10 +302,16 @@ struct Plate: View {
             shape.inset(by: 2).fill(gloss)
         case .july4:
             shape.strokeBorder(Color.white, lineWidth: 2)
-        case .halloween, .autumn:
+        case .halloween, .autumn, .thanksgiving:
             // Stitching.
             shape.inset(by: 4).stroke(look.onAccent.opacity(0.5),
                                       style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+        case .hanukkah:
+            shape.inset(by: 3).stroke(look.onAccent.opacity(0.5), lineWidth: 1)
+        case .newyear:
+            // Polished metal: the shine, and a fine line inside the edge.
+            shape.inset(by: 2).fill(gloss)
+                .overlay(shape.inset(by: 4).stroke(Color.white.opacity(0.55), lineWidth: 0.8))
         case .christmas:
             shape.inset(by: 4).stroke(Color.white.opacity(0.75),
                                       style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))

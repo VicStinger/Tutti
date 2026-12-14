@@ -110,7 +110,10 @@ enum SeasonalBatons {
         case .easter: carrot(look, context, stick)
         case .july4: sparkler(look, context, stick)
         case .halloween: bone(look, context, stick)
+        case .thanksgiving: turkeyFeather(look, context, stick)
+        case .hanukkah: candle(look, context, stick)
         case .christmas: cane(look, context, stick)
+        case .newyear: partyWand(look, context, stick)
         case .winter: icicle(look, context, stick)
         case .spring: stem(look, context, stick)
         case .summer: sunStick(look, context, stick)
@@ -235,6 +238,100 @@ enum SeasonalBatons {
         glow(context, stick.at(5, 0), 3.5, ivory, halo: look.accent)
     }
 
+    // MARK: Thanksgiving
+
+    /// A turkey feather, banded in brown, copper and wheat, held by its quill.
+    private static func turkeyFeather(_ look: Look, _ context: GraphicsContext, _ stick: Stick) {
+        let length: Double = stick.length
+        let vane: Double = max(30, length * 0.82)
+        let wide: Double = 9
+
+        // Half the width of the vane, `u` of the way from its tip to its base.
+        func half(_ u: Double) -> Double {
+            wide * pow(max(0.0, sin(Double.pi * pow(u, 0.72))), 0.85)
+        }
+        // The part of the vane between two points on it, as one outline.
+        func slice(_ from: Double, _ to: Double) -> Path {
+            var path = Path()
+            let steps = 12
+            for step in 0...steps {
+                let u: Double = from + (to - from) * Double(step) / Double(steps)
+                let point: CGPoint = stick.at(2 + u * vane, half(u))
+                if step == 0 {
+                    path.move(to: point)
+                } else {
+                    path.addLine(to: point)
+                }
+            }
+            for step in stride(from: steps, through: 0, by: -1) {
+                let u: Double = from + (to - from) * Double(step) / Double(steps)
+                path.addLine(to: stick.at(2 + u * vane, -half(u)))
+            }
+            path.closeSubpath()
+            return path
+        }
+
+        let bands: [(from: Double, to: Double, colour: Color)] = [
+            (0, 0.2, Color(hex: 0x5A2E12)),
+            (0.2, 0.36, look.second),
+            (0.36, 0.62, look.accent),
+            (0.62, 1, Color(hex: 0x7A4020)),
+        ]
+        for band in bands {
+            context.fill(slice(band.from, band.to), with: .color(band.colour))
+        }
+        context.stroke(slice(0, 1), with: .color(look.accentDeep.opacity(0.9)), lineWidth: 1)
+
+        // The barbs sweep out from the shaft towards the tip.
+        var barbs = Path()
+        for k in 1..<12 {
+            let u: Double = Double(k) / 12
+            let along: Double = 2 + u * vane
+            let reach: Double = half(u) * 0.92
+            for side in [-1.0, 1.0] {
+                barbs.move(to: stick.at(along, 0))
+                barbs.addLine(to: stick.at(along - 7, side * reach))
+            }
+        }
+        context.stroke(barbs, with: .color(Color.black.opacity(0.22)),
+                       style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
+
+        // The shaft runs on past the vane as the quill, down to the hand.
+        context.stroke(stick.line(2, 0, length, 0), with: .color(look.accentDeep),
+                       style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        context.fill(stick.piece(length - 16, length, 2.8, 2.8), with: .color(look.trim))
+    }
+
+    // MARK: Hanukkah
+
+    /// A spiral candle, silver and blue, with a flame for the tip of the baton.
+    private static func candle(_ look: Look, _ context: GraphicsContext, _ stick: Stick) {
+        let length: Double = stick.length
+        let flame: CGPoint = stick.at(11, 0)
+
+        // The candle, with its twist of blue.
+        context.fill(stick.piece(21, length, 3.6, 3.6), with: .color(look.accent))
+        var twist = Path()
+        var along: Double = 24
+        while along < length - 10 {
+            twist.move(to: stick.at(along, -3.6))
+            twist.addLine(to: stick.at(along + 5, 3.6))
+            along += 9
+        }
+        context.stroke(twist, with: .color(look.second), style: StrokeStyle(lineWidth: 1.8, lineCap: .butt))
+        context.fill(Path.circle(center: stick.at(25, 3.8), radius: 1.7), with: .color(look.accent))
+
+        // The holder at the hand.
+        context.fill(stick.piece(length - 10, length, 5.2, 5.2), with: .color(look.trim))
+
+        // The wick, and the flame with its glow.
+        context.stroke(stick.line(17, 0, 21, 0), with: .color(look.text.opacity(0.8)),
+                       style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+        glow(context, flame, 6, look.trim.opacity(0.5), halo: look.trim)
+        context.stamp(.flame, at: flame, size: 28, turn: stick.aim, colour: look.trim,
+                      detail: Color(hex: 0xFFF6D0))
+    }
+
     // MARK: Christmas
 
     /// A candy cane, hooked over at the tip, with a green bow.
@@ -267,6 +364,43 @@ enum SeasonalBatons {
         }
         context.fill(bow, with: .color(look.second))
         context.fill(Path.circle(center: stick.at(knot, 0), radius: 2.8), with: .color(look.second))
+    }
+
+    // MARK: New Year's
+
+    /// A party wand: a gold-and-silver striped pole with a mirror ball and a few sparks on top.
+    private static func partyWand(_ look: Look, _ context: GraphicsContext, _ stick: Stick) {
+        let length: Double = stick.length
+        let ball: CGPoint = stick.at(14, 0)
+
+        var from: Double = 24
+        var stripe = 0
+        while from < length {
+            let to: Double = min(length, from + 9)
+            context.fill(stick.piece(from, to, 2.8, 2.8),
+                         with: .color(stripe % 2 == 0 ? look.accent : look.trim))
+            from = to
+            stripe += 1
+        }
+
+        // A ribbon tied below the ball.
+        let knot: Double = length - 26
+        var bow = Path()
+        for side in [-1.0, 1.0] {
+            bow.move(to: stick.at(knot, 0))
+            bow.addLine(to: stick.at(knot - 8, side * 8))
+            bow.addLine(to: stick.at(knot + 8, side * 8))
+            bow.closeSubpath()
+        }
+        context.fill(bow, with: .color(look.second))
+        context.fill(Path.circle(center: stick.at(knot, 0), radius: 2.6), with: .color(look.second))
+
+        glow(context, ball, 9, look.trim.opacity(0.55), halo: look.accent)
+        context.stamp(.ball, at: ball, size: 28, turn: stick.aim, colour: look.trim,
+                      detail: look.deep.opacity(0.85))
+        context.stamp(.sparkle, at: stick.at(-3, 13), size: 10, colour: look.accent)
+        context.stamp(.sparkle, at: stick.at(22, -15), size: 8, colour: Color.white)
+        context.stamp(.sparkle, at: stick.at(30, 12), size: 6, colour: look.second)
     }
 
     // MARK: Winter

@@ -103,6 +103,24 @@ jobs:
           summary="$summary minimumOS=$(read_key MinimumOSVersion) arch=$(lipo -archs "$app/Tutti")"
           summary="$summary background=$(read_key UIBackgroundModes:0) bytes=$(stat -f %z Tutti.ipa)"
           read_key NSMicrophoneUsageDescription > /dev/null
+          # The app icons: every alternate icon the project lists is registered in the app's Info.plist,
+          # which is what lets the picker switch to it.
+          wanted=$(sed -n 's/.*ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "\(.*\)";/\1/p' Tutti.xcodeproj/project.pbxproj | head -1)
+          icons_found=0
+          icons_missing=""
+          for icon in $wanted; do
+            if /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundleAlternateIcons:$icon" "$app/Info.plist" > /dev/null 2>&1; then
+              icons_found=$((icons_found + 1))
+            else
+              icons_missing="$icons_missing $icon"
+            fi
+          done
+          if [ -z "$wanted" ] || [ -n "$icons_missing" ]; then
+            echo "::error title=App icons::Not in the app's Info.plist:${icons_missing:- everything}. CFBundleIcons is: $(plutil -extract CFBundleIcons json -o - "$app/Info.plist" 2>&1 | head -c 1200)"
+            echo "--- files in the bundle ---"; ls "$app" | head -80
+            exit 1
+          fi
+          summary="$summary icons=$icons_found/$(wc -w <<< "$wanted") iconfiles=$(ls "$app" | grep -c '^Icon-' || true)"
           echo "::notice title=IPA::$summary sha256=$(shasum -a 256 Tutti.ipa | cut -d' ' -f1)"
 
       - name: Explain what failed
@@ -211,6 +229,21 @@ jobs:
           fi
           sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' audio.txt |
             python3 .github/scripts/annotate_errors.py --notice "Audio in the simulator"
+
+      - name: Change the app icon for real
+        if: matrix.shard == 0
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          # The picker's own call, made in the simulator: to a theme's icon and back to the app's own.
+          xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo icontest
+          sleep 10
+          xcrun simctl spawn "$UDID" log show --last 1m --style compact \
+            --predicate 'eventMessage CONTAINS "TUTTI-SMOKE"' | grep 'TUTTI-SMOKE icons' > icons.txt || true
+          sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' icons.txt |
+            python3 .github/scripts/annotate_errors.py --notice "App icon in the simulator"
+          if grep -q FAILED icons.txt; then exit 1; fi
 
       - name: Collect crash reports
         if: always()

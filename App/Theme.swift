@@ -150,7 +150,10 @@ struct Look {
         case .easter: return .round(100)
         case .july4: return .round(3)
         case .halloween: return .tombstone
+        case .thanksgiving: return .round(14)
+        case .hanukkah: return .chamfer
         case .christmas: return .tag
+        case .newyear: return .round(100)
         case .winter: return .round(16)
         case .spring: return .round(12)
         case .summer: return .round(100)
@@ -185,7 +188,8 @@ struct Look {
         case .easter, .summer: return .round(10)
         case .july4, .autumn: return .round(2)
         case .christmas: return .round(5)
-        case .spring: return .round(6)
+        case .spring, .thanksgiving: return .round(6)
+        case .hanukkah, .newyear: return .round(3)
         }
     }
 
@@ -200,7 +204,10 @@ struct Look {
         case .easter: return .glyph(.egg)
         case .july4: return .glyph(.star)
         case .halloween: return .glyph(.pumpkin)
+        case .thanksgiving: return .glyph(.acorn)
+        case .hanukkah: return .glyph(.starOfDavid)
         case .christmas: return .glyph(.bauble)
+        case .newyear: return .glyph(.ball)
         case .winter: return .glyph(.hexagon)
         case .spring: return .glyph(.flower)
         case .summer: return .glyph(.sun)
@@ -215,7 +222,9 @@ struct Look {
             switch glyph {
             case .heart: return 0.82
             case .star: return 0.74
-            case .egg, .pumpkin, .bauble, .leaf: return 0.88
+            case .starOfDavid: return 0.7
+            case .acorn: return 0.8
+            case .egg, .pumpkin, .bauble, .leaf, .ball: return 0.88
             case .flower, .sun: return 0.9
             default: return 0.95
             }
@@ -229,8 +238,9 @@ struct Look {
         case .glyph(let glyph):
             switch glyph {
             case .bauble: return 0.1
+            case .acorn: return 0.12
             case .pumpkin: return 0.07
-            case .egg, .star: return 0.04
+            case .egg, .star, .ball: return 0.04
             case .heart: return -0.02
             default: return 0
             }
@@ -246,10 +256,11 @@ struct Look {
         case .chalk: return text.opacity(0.85)
         case .pit: return accentDeep
         case .school: return accent
-        case .valentine, .winter, .autumn, .stpatrick: return accent.opacity(0.75)
+        case .valentine, .winter, .autumn, .stpatrick, .thanksgiving: return accent.opacity(0.75)
         case .easter, .spring: return accent.opacity(0.6)
         case .july4: return Color.white
-        case .halloween, .christmas, .summer: return accent.opacity(0.85)
+        case .halloween, .christmas, .summer, .newyear: return accent.opacity(0.85)
+        case .hanukkah: return accent.opacity(0.9)
         }
     }
 
@@ -260,7 +271,7 @@ struct Look {
         case .stadium: return 2.5
         case .chalk: return 1.8
         case .school: return 2
-        case .valentine, .easter, .winter, .spring, .autumn: return 1.6
+        case .valentine, .easter, .winter, .spring, .autumn, .thanksgiving, .hanukkah, .newyear: return 1.6
         case .halloween, .christmas, .summer: return 1.8
         case .stpatrick: return 2
         case .july4: return 2.2
@@ -277,12 +288,13 @@ struct Look {
         case .chalk: return text.opacity(0.05)
         case .pit: return surface
         case .school: return text.opacity(0.1)
-        case .valentine, .easter, .winter, .spring: return well.opacity(0.78)
+        case .valentine, .easter, .winter, .spring, .thanksgiving: return well.opacity(0.78)
         case .stpatrick: return well.opacity(0.7)
         case .july4: return well.opacity(0.6)
         case .halloween: return well.opacity(0.7)
-        case .christmas, .autumn: return text.opacity(0.07)
+        case .christmas, .autumn, .newyear: return text.opacity(0.07)
         case .summer: return text.opacity(0.08)
+        case .hanukkah: return text.opacity(0.09)
         }
     }
 
@@ -295,13 +307,13 @@ struct Look {
         case .pit: return accentDeep.opacity(0.8)
         case .school: return accent.opacity(0.75)
         case .valentine: return accent.opacity(0.55)
-        case .stpatrick, .spring: return accent.opacity(0.6)
-        case .easter: return accent.opacity(0.5)
+        case .stpatrick, .spring, .hanukkah: return accent.opacity(0.6)
+        case .easter, .thanksgiving: return accent.opacity(0.5)
         case .july4: return Color.white.opacity(0.75)
         case .halloween: return accent.opacity(0.7)
         case .christmas, .summer: return accent.opacity(0.6)
         case .winter: return accent.opacity(0.4)
-        case .autumn: return accent.opacity(0.55)
+        case .autumn, .newyear: return accent.opacity(0.55)
         }
     }
 
@@ -312,10 +324,10 @@ struct Look {
         case .chalk: return 1.6
         case .stadium, .school: return 2
         case .valentine: return 1.4
-        case .stpatrick, .easter, .christmas, .summer, .autumn, .spring: return 1.5
+        case .stpatrick, .easter, .christmas, .summer, .autumn, .spring, .thanksgiving, .hanukkah: return 1.5
         case .july4: return 2
         case .halloween: return 1.6
-        case .winter: return 1.2
+        case .winter, .newyear: return 1.2
         }
     }
 
@@ -326,8 +338,8 @@ struct Look {
         case .hall: colours = [accentLight, accent, accentDeep, accent]
         case .stadium, .school: colours = [accentLight, accent, accent]
         case .sheet, .chalk, .pit: colours = [accent, accent]
-        case .valentine, .stpatrick, .easter, .july4, .halloween, .christmas,
-             .winter, .spring, .summer, .autumn:
+        case .valentine, .stpatrick, .easter, .july4, .halloween, .thanksgiving, .hanukkah, .christmas,
+             .newyear, .winter, .spring, .summer, .autumn:
             colours = [accentLight, accent, accent]
         }
         let diagonal = id == .hall

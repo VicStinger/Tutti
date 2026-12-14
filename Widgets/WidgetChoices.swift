@@ -69,7 +69,10 @@ enum LookChoice: String, AppEnum {
     case easter
     case july4
     case halloween
+    case thanksgiving
+    case hanukkah
     case christmas
+    case newyear
     case winter
     case spring
     case summer
@@ -88,7 +91,10 @@ enum LookChoice: String, AppEnum {
         .easter: DisplayRepresentation(title: "Easter"),
         .july4: DisplayRepresentation(title: "Fourth of July"),
         .halloween: DisplayRepresentation(title: "Halloween"),
+        .thanksgiving: DisplayRepresentation(title: "Thanksgiving"),
+        .hanukkah: DisplayRepresentation(title: "Hanukkah"),
         .christmas: DisplayRepresentation(title: "Christmas"),
+        .newyear: DisplayRepresentation(title: "New Year's"),
         .winter: DisplayRepresentation(title: "Winter"),
         .spring: DisplayRepresentation(title: "Spring"),
         .summer: DisplayRepresentation(title: "Summer"),

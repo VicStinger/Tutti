@@ -10,8 +10,8 @@ enum Credits {
     /// "Version 1.3 (4)", read from the app itself so it never goes stale.
     static var versionLine: String {
         let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "1.3"
-        let build = info?["CFBundleVersion"] as? String ?? "4"
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.4"
+        let build = info?["CFBundleVersion"] as? String ?? "5"
         return "Version \(version) (\(build))"
     }
 }

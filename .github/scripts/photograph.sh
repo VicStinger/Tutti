@@ -61,7 +61,7 @@ show() {
   echo "$(( $(date +%s) - started ))s in, waited ${waited}s for the app: $name" | tee -a "$log"
 }
 
-seasonal="valentine stpatrick easter july4 halloween christmas winter spring summer autumn"
+seasonal="valentine stpatrick easter july4 halloween thanksgiving hanukkah christmas newyear winter spring summer autumn"
 
 # The pictures the README shows come first, so that a slow runner only ever loses the extras.
 show hall-intune intune hall
@@ -78,6 +78,9 @@ show spring-intune intune spring
 show hall-picker picker hall
 show hall-picker-holidays pickerholidays hall
 show hall-picker-seasons pickerseasons hall
+# The icons at the very bottom of the picker, with one ticked.
+show hall-picker-icons pickericons hall
+show hanukkah-picker-icons pickericons hanukkah
 show school-picker picker school 6E1423,FFC629
 # The widgets, drawn by the widget views themselves.
 show hall-widgets widgets hall
@@ -96,10 +99,12 @@ for theme in $seasonal; do
   case $theme in christmas|spring) ;; *) show "$theme-intune" intune "$theme" ;; esac
   case $theme in halloween) ;; *) show "$theme-drone" drone "$theme" ;; esac
 done
-for theme in valentine stpatrick easter july4 halloween christmas winter spring autumn school; do
+for theme in valentine stpatrick easter july4 halloween thanksgiving hanukkah christmas newyear winter spring autumn school; do
   show "$theme-widgets" widgets "$theme"
 done
 show christmas-picker-holidays pickerholidays christmas
+show hanukkah-picker-late pickerlate hanukkah
+show newyear-picker-icons pickericons newyear
 show spring-picker-seasons pickerseasons spring
 # The band themes, to see that nothing changed for them.
 for theme in sheet stadium chalk pit school; do

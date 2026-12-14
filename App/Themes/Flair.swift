@@ -78,11 +78,27 @@ extension Flair {
                       rimColours: [look.accent, look.accent], rimBead: nil,
                       trail: .bat, trailColour: look.second, tumbles: false,
                       route: look.accent.opacity(0.45), routeDash: [2, 7])
+        case .thanksgiving:
+            self.init(emblem: .acorn, bands: .stripes, gaps: look.second, rim: .beads,
+                      rimColours: [look.accent, look.trim, look.second], rimBead: .leaf,
+                      trail: .feather, trailColour: look.trim, tumbles: true,
+                      route: look.accent.opacity(0.5), routeDash: [2, 7])
+        case .hanukkah:
+            // The silver lamp shows gold at the edge of the dial, like a flame behind a candle.
+            self.init(emblem: .starOfDavid, bands: .beads, gaps: look.second, rim: .glow,
+                      rimColours: [look.accent, look.trim], rimBead: nil,
+                      trail: .sparkle, trailColour: look.trim, tumbles: true,
+                      route: look.accent.opacity(0.45), routeDash: [1, 7])
         case .christmas:
             self.init(emblem: .bauble, bands: .beads, gaps: look.trim, rim: .beads,
                       rimColours: [look.trim, look.second, look.accent], rimBead: nil,
                       trail: .snowflake, trailColour: Color.white, tumbles: true,
                       route: Color.white.opacity(0.4), routeDash: [1, 8])
+        case .newyear:
+            self.init(emblem: .ball, bands: .stripes, gaps: look.trim, rim: .beads,
+                      rimColours: [look.accent, look.trim, look.second], rimBead: .sparkle,
+                      trail: .confetti, trailColour: look.second, tumbles: true,
+                      route: look.accent.opacity(0.5), routeDash: [1, 8])
         case .winter:
             // Pale ice blue disappears on the white dial; the lighter accent blue does not.
             self.init(emblem: .snowflake, bands: .arcs, gaps: look.accentLight, rim: .double,

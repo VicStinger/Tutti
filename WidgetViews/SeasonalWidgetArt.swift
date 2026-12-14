@@ -37,10 +37,36 @@ enum SeasonalWidgetArt {
             sky.scatter(.bat, count: 3, seed: 48, size: 12...20, xs: 0.55...0.95, ys: 0.28...0.62,
                         colours: [skin.second], opacity: 0.4...0.65)
 
+        case .thanksgiving:
+            sky.scatter(.leaf, count: 6, seed: 56, size: 12...22, xs: 0.5...1, ys: 0...0.5,
+                        colours: [skin.accent, skin.trim, skin.second], opacity: 0.25...0.5,
+                        detail: skin.accentDeep)
+            sky.scatter(.acorn, count: 3, seed: 57, size: 10...16, xs: 0...0.4, ys: 0.8...1,
+                        colours: [skin.accentDeep, skin.trim], opacity: 0.35...0.6, detail: skin.second)
+            sky.scatter(.leaf, count: 4, seed: 64, size: 10...16, xs: 0.55...1, ys: 0.8...1,
+                        colours: [skin.accent, skin.second], opacity: 0.4...0.7, detail: skin.accentDeep)
+
+        case .hanukkah:
+            sky.scatter(.starOfDavid, count: 6, seed: 58, size: 10...20, xs: 0.5...1, ys: 0...0.5,
+                        colours: [skin.accent, skin.second], opacity: 0.25...0.5, detail: skin.backdrop)
+            sky.scatter(.sparkle, count: 5, seed: 59, size: 6...11, xs: 0...1, ys: 0...1,
+                        colours: [Color.white, skin.trim], opacity: 0.3...0.7)
+            sky.scatter(.flame, count: 4, seed: 60, size: 9...14, xs: 0...0.4, ys: 0.84...0.98,
+                        colours: [skin.trim], opacity: 0.55...0.85, detail: Color(skin: RGB(0xFFF6D0)))
+
         case .christmas:
             sky.lights([skin.trim, skin.second, skin.accent], wire: skin.text.opacity(0.45))
             sky.scatter(.snowflake, count: 6, seed: 49, size: 7...12, xs: 0.45...1, ys: 0.3...1,
                         colours: [Color.white], opacity: 0.25...0.5)
+
+        case .newyear:
+            sky.glow(at: CGPoint(x: sky.w * 0.88, y: sky.h * 0.16), radius: 80, colour: skin.accent, strength: 0.25)
+            sky.scatter(.confetti, count: 9, seed: 61, size: 6...11, xs: 0.4...1, ys: 0...0.6,
+                        colours: [skin.accent, skin.trim, skin.second], opacity: 0.4...0.8)
+            sky.scatter(.sparkle, count: 5, seed: 62, size: 7...13, xs: 0.5...1, ys: 0...0.5,
+                        colours: [Color.white, skin.accent], opacity: 0.4...0.9)
+            sky.scatter(.confetti, count: 4, seed: 63, size: 5...9, xs: 0...0.4, ys: 0.8...1,
+                        colours: [skin.second, skin.trim], opacity: 0.4...0.7)
 
         case .winter:
             sky.icicles(skin.trim, edge: skin.accent.opacity(0.55), reach: 16, seed: 50)

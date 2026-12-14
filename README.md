@@ -35,7 +35,7 @@ A tuner, drone and metronome for concert band. iPhone and iPad, iOS 17 or later.
 **Widgets**
 - *Tune-up notes*: the notes your band tunes to, written for your instrument. A B♭ clarinet sees C, G and B. Tap a note and the app opens with that pitch droning.
 - *Metronome tempos*: a few tempos to tap, each one starting the metronome. Write `80>120` for a speed builder.
-- Home screen (small and medium) and lock screen (circular, rectangular and inline). Both can wear any of the sixteen themes.
+- Home screen (small and medium) and lock screen (circular, rectangular and inline). Both can wear any of the nineteen themes.
 
 ## Widgets and the speed builder
 
@@ -61,12 +61,19 @@ The widgets open the app with a link, and you can use the same links from Shortc
 
 Tap the paint palette at the top of any screen to change the look. A theme changes much more than the colors: the interface, the shape of the buttons, the scenery, the strobe disc, the chord figure and the conductor's baton.
 
-The picker keeps two kinds of theme apart. **Band** has the six themes made for a band room. **Seasonal** has ten for holidays and seasons, in two groups: Holidays and Seasons. The theme that fits today's date gets an *In season* badge, but any theme can be used at any time.
+The picker keeps two kinds of theme apart. **Band** has the six themes made for a band room. **Seasonal** has thirteen for holidays and seasons, in two groups: Holidays and Seasons. The theme that fits today's date gets an *In season* badge, but any theme can be used at any time. Hanukkah follows the Hebrew calendar, so its badge moves from year to year.
 
 <p>
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-picker.png" width="32%" alt="The theme picker, starting with the Band themes">
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-picker-holidays.png" width="32%" alt="The Seasonal section of the theme picker, with the Holidays group">
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-picker-seasons.png" width="32%" alt="The Seasons group of the theme picker">
+</p>
+
+At the very bottom of the picker is **App icon**. Every one of the nineteen themes has its own icon for your home screen, and you can pick any of them, whatever theme the app is wearing. Each is the strobe disc and baton dressed in that theme: its colors, its dial, its emblem in the middle and its baton. Concert Hall's is the icon the app comes with. iOS shows a short notice when the icon changes.
+
+<p>
+  <img src="docs/app-icons.png" width="64%" alt="The nineteen app icons, one for every theme">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hanukkah-picker-icons.png" width="24%" alt="The App icon section at the bottom of the theme picker, with the Hanukkah icon chosen">
 </p>
 
 ### Band themes
@@ -101,7 +108,12 @@ The picker keeps two kinds of theme apart. **Band** has the six themes made for 
 <p>
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/july4-metronome.png" width="32%" alt="Fourth of July theme, with a sparkler for a baton">
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/halloween-metronome.png" width="32%" alt="Halloween theme, with a bone for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/thanksgiving-metronome.png" width="32%" alt="Thanksgiving theme, with a turkey feather for a baton">
+</p>
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hanukkah-metronome.png" width="32%" alt="Hanukkah theme, with a candle for a baton">
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/christmas-metronome.png" width="32%" alt="Christmas theme, with a candy cane for a baton">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/newyear-metronome.png" width="32%" alt="New Year's theme, with a party wand for a baton">
 </p>
 
 | Theme | The look |
@@ -111,7 +123,10 @@ The picker keeps two kinds of theme apart. **Band** has the six themes made for 
 | Easter | Lavender sky, dyed eggs, wild flowers and spring grass. A carrot for a baton. Light. |
 | Fourth of July | A night sky with fireworks, flag bunting and stripes. A sparkler for a baton. Dark. |
 | Halloween | A harvest moon behind a haunted hill, with bats, jack-o'-lanterns, a cobweb and tombstone buttons. A bone for a baton. Dark. |
+| Thanksgiving | A harvest table in cream and copper: pressed leaves, wheat, corn stalks and pumpkins. A turkey feather for a baton. Light. |
+| Hanukkah | A deep blue night of stars and spinning dreidels, with a menorah and all nine flames lit. A candle with a flame for a baton. Dark. |
 | Christmas | Evergreens in the snow, string lights and a dressed tree. A candy cane with a bow. Dark. |
+| New Year's | Midnight over the city skyline, with fireworks, confetti and a mirror ball waiting to drop. A party wand for a baton. Dark. |
 
 ### Seasonal themes: Seasons
 
@@ -157,7 +172,7 @@ Open `Tutti.xcodeproj` in Xcode 16 or later, choose your team under Signing, and
 Every push to `main` also builds on GitHub Actions: it runs the tests, publishes the IPA to a release, then opens the app in a simulator and saves the pictures above to the `screenshots` branch. A push to a branch named `dev/...` does the same checks and takes the pictures (into `screenshots-dev`), but publishes nothing.
 
 ```
-Core/        pitch detection, metronome timing, speed builder, links, drone and conducting maths, palettes and the theme calendar
+Core/        pitch detection, metronome timing, speed builder, links, drone and conducting maths, palettes, the theme calendar and the app icon names
 App/         the SwiftUI app and audio engine
 WidgetViews/ what the widgets draw (the app also shows them in its screenshot demos)
 Widgets/     the widget extension: settings, timelines and the bundle
@@ -175,5 +190,4 @@ Made by [VicStinger](https://github.com/VicStinger), built with Claude, an AI mo
 Music symbols are set in [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License ([copy](App/Fonts/Bravura-LICENSE.txt)).
 
 ## Coming soon
-Custom app icons for themes
-Thanksgiving and Hanukkah and more themes
+More themes

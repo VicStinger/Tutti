@@ -122,7 +122,10 @@ public enum ThemeID: String, CaseIterable, Sendable {
     case easter
     case july4
     case halloween
+    case thanksgiving
+    case hanukkah
     case christmas
+    case newyear
     // The seasons.
     case winter
     case spring
@@ -133,7 +136,7 @@ public enum ThemeID: String, CaseIterable, Sendable {
         switch self {
         case .hall, .sheet, .stadium, .chalk, .pit, .school:
             return .band
-        case .valentine, .stpatrick, .easter, .july4, .halloween, .christmas:
+        case .valentine, .stpatrick, .easter, .july4, .halloween, .thanksgiving, .hanukkah, .christmas, .newyear:
             return .holidays
         case .winter, .spring, .summer, .autumn:
             return .seasons
@@ -155,7 +158,10 @@ public enum ThemeID: String, CaseIterable, Sendable {
         case .easter: return "Easter"
         case .july4: return "Fourth of July"
         case .halloween: return "Halloween"
+        case .thanksgiving: return "Thanksgiving"
+        case .hanukkah: return "Hanukkah"
         case .christmas: return "Christmas"
+        case .newyear: return "New Year's"
         case .winter: return "Winter"
         case .spring: return "Spring"
         case .summer: return "Summer"
@@ -176,7 +182,10 @@ public enum ThemeID: String, CaseIterable, Sendable {
         case .easter: return "Eggs and spring flowers"
         case .july4: return "Stars and fireworks"
         case .halloween: return "A haunted harvest moon"
+        case .thanksgiving: return "A warm harvest table"
+        case .hanukkah: return "Candles, dreidels and stars"
         case .christmas: return "Snow, lights and holly"
+        case .newyear: return "Midnight, confetti and gold"
         case .winter: return "Snowfall and pines"
         case .spring: return "Blossoms and rain"
         case .summer: return "Sunset by the sea"
@@ -241,7 +250,10 @@ extension Palette {
         case .easter: return easter
         case .july4: return july4
         case .halloween: return halloween
+        case .thanksgiving: return thanksgiving
+        case .hanukkah: return hanukkah
         case .christmas: return christmas
+        case .newyear: return newyear
         case .winter: return winter
         case .spring: return spring
         case .summer: return summer
@@ -348,6 +360,26 @@ extension Palette {
         flat: RGB(0x8FA8FF), sharp: RGB(0xFF5C8A),
         trim: RGB(0xFF7A1A), second: RGB(0x8B5CF6))
 
+    /// Linen cloth and candle-lit wood: cream, burnt orange, cranberry and wheat.
+    private static let thanksgiving = Palette(
+        lit: RGB(0xFFF9EE), backdrop: RGB(0xFBEBD0), deep: RGB(0xF0D3A5),
+        well: RGB(0xFFFDF8), surface: RGB(0xFFF3DF),
+        text: RGB(0x3A1B09), textSoft: RGB(0x7A4727),
+        accent: RGB(0xB4470C), accentLight: RGB(0xD2641F), accentDeep: RGB(0x873106), onAccent: RGB(0xFFFFFF),
+        inTune: RGB(0x1B7A3A), onInTune: RGB(0xFFFFFF),
+        flat: RGB(0x2B5FAE), sharp: RGB(0xA8203F),
+        trim: RGB(0x9B2335), second: RGB(0xDDA33A))
+
+    /// A blue night with silver for the lamp and gold for the flames, which stay in the decorations.
+    private static let hanukkah = Palette(
+        lit: RGB(0x1E4CBD), backdrop: RGB(0x0F2F94), deep: RGB(0x071A5C),
+        well: RGB(0x051247), surface: RGB(0x173FA6),
+        text: RGB(0xFFFFFF), textSoft: RGB(0xCFDCFA),
+        accent: RGB(0xDCE8FF), accentLight: RGB(0xF4F8FF), accentDeep: RGB(0x9DB8F0), onAccent: RGB(0x071A5C),
+        inTune: RGB(0x7DF2A6), onInTune: RGB(0x05210F),
+        flat: RGB(0x8FD0FF), sharp: RGB(0xFFB07A),
+        trim: RGB(0xFFC93C), second: RGB(0x9DB8F0))
+
     /// Evergreen with gold lights. Red stays in the decorations, because it would sink into the green.
     private static let christmas = Palette(
         lit: RGB(0x17563A), backdrop: RGB(0x0B3B27), deep: RGB(0x05221A),
@@ -357,6 +389,16 @@ extension Palette {
         inTune: RGB(0x9CFFB5), onInTune: RGB(0x05210F),
         flat: RGB(0x8FD3FF), sharp: RGB(0xFF8F8F),
         trim: RGB(0xE5384A), second: RGB(0x2FA866))
+
+    /// Midnight: charcoal and champagne, with silver and rose for the confetti.
+    private static let newyear = Palette(
+        lit: RGB(0x2B2E3D), backdrop: RGB(0x15171F), deep: RGB(0x090A0F),
+        well: RGB(0x06070B), surface: RGB(0x212431),
+        text: RGB(0xFFF8E8), textSoft: RGB(0xCFC8B8),
+        accent: RGB(0xF2CF7A), accentLight: RGB(0xFFE7A8), accentDeep: RGB(0xB88B2E), onAccent: RGB(0x14110A),
+        inTune: RGB(0x6EF3C5), onInTune: RGB(0x04150F),
+        flat: RGB(0x8EC5FF), sharp: RGB(0xFF8FA8),
+        trim: RGB(0xC9CFDB), second: RGB(0xFF5C8A))
 
     // MARK: Seasons
 

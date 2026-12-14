@@ -21,8 +21,15 @@ struct SeasonalWordmark: View {
         case .halloween:
             lettered("Papyrus", 1.0, look.accent, .bat, look.second)
                 .shadow(color: look.accent.opacity(0.65), radius: 7)
+        case .thanksgiving:
+            lettered("Marion-Bold", 1.1, look.accent, .acorn, look.trim, detail: look.second)
+        case .hanukkah:
+            lettered("TrebuchetMS-Bold", 1.0, look.text, .starOfDavid, look.trim, detail: look.deep)
         case .christmas:
             lettered("Palatino-BoldItalic", 1.05, look.accent, .bauble, look.trim, detail: Color.white)
+        case .newyear:
+            lettered("Didot-Bold", 1.1, look.accent, .sparkle, look.trim)
+                .shadow(color: look.accent.opacity(0.5), radius: 6)
         case .winter:
             lettered("Optima-BoldItalic", 1.0, look.accentDeep, .snowflake, look.accentLight)
         case .spring:
@@ -76,7 +83,10 @@ struct SeasonalEdge: View {
         case .easter: meadow(look, context, w, y)
         case .july4: ribbon(look, context, w, y)
         case .halloween: bunting(look, context, w, y)
+        case .thanksgiving: harvest(look, context, w, y)
+        case .hanukkah: stars(look, context, w, y)
         case .christmas: lights(look, context, w, y)
+        case .newyear: streamers(look, context, w, y)
         case .winter: icicles(look, context, w, y)
         case .spring: vine(look, context, w, y)
         case .summer: surf(look, context, w, y)
@@ -185,6 +195,43 @@ struct SeasonalEdge: View {
         }
     }
 
+    /// A garland of acorns and turning leaves on a length of twine.
+    private static func harvest(_ look: Look, _ context: GraphicsContext, _ w: Double, _ y: Double) {
+        rule(context, y, w, look.second.opacity(0.9), 1.6)
+        let leaves: [Color] = [look.accent, look.trim, look.second]
+        var x: Double = 9
+        var k = 0
+        while x < w {
+            if k % 2 == 0 {
+                context.stamp(.acorn, at: CGPoint(x: x, y: y + 5), size: 11, turn: wobble(k, 3) * 0.3,
+                              colour: look.accentDeep, detail: look.second)
+            } else {
+                context.stamp(.leaf, at: CGPoint(x: x, y: y - 3), size: 11, turn: wobble(k, 4) * 1.1,
+                              colour: leaves[(k / 2) % leaves.count])
+            }
+            x += 17
+            k += 1
+        }
+    }
+
+    /// A silver cord hung with stars and the odd dreidel, and beads of gold between them.
+    private static func stars(_ look: Look, _ context: GraphicsContext, _ w: Double, _ y: Double) {
+        rule(context, y, w, look.accent.opacity(0.75), 1)
+        var x: Double = 10
+        var k = 0
+        while x < w {
+            if k % 5 == 4 {
+                context.stamp(.dreidel, at: CGPoint(x: x, y: y + 5), size: 12, colour: look.trim)
+            } else {
+                context.stamp(.starOfDavid, at: CGPoint(x: x, y: y + 4), size: 10, colour: look.accent,
+                              detail: look.backdrop)
+            }
+            context.fill(Path.circle(center: CGPoint(x: x + 9, y: y), radius: 1.7), with: .color(look.trim))
+            x += 18
+            k += 1
+        }
+    }
+
     /// A string of lit bulbs, swagged along the top.
     private static func lights(_ look: Look, _ context: GraphicsContext, _ w: Double, _ y: Double) {
         let colours: [Color] = [look.trim, look.second, look.accent]
@@ -215,6 +262,36 @@ struct SeasonalEdge: View {
             start = end
         }
         context.stroke(wire, with: .color(look.text.opacity(0.55)), lineWidth: 1)
+    }
+
+    /// Streamers curling down from a gold line, with confetti caught on it.
+    private static func streamers(_ look: Look, _ context: GraphicsContext, _ w: Double, _ y: Double) {
+        rule(context, y, w, look.accent.opacity(0.8), 1.2)
+        let colours: [Color] = [look.accent, look.trim, look.second]
+
+        var curl: Double = 14
+        var n = 0
+        while curl < w {
+            var ribbon = Path()
+            ribbon.move(to: CGPoint(x: curl, y: y))
+            for step in 1...10 {
+                let down: Double = Double(step)
+                ribbon.addLine(to: CGPoint(x: curl + sin(down * 0.9 + Double(n)) * 2.6, y: y + down))
+            }
+            context.stroke(ribbon, with: .color(colours[n % colours.count].opacity(0.9)),
+                           style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            curl += 41
+            n += 1
+        }
+
+        var x: Double = 5
+        var k = 0
+        while x < w {
+            let spot = CGPoint(x: x, y: y - 4 + wobble(k, 11) * 4)
+            context.stamp(.confetti, at: spot, size: 7, turn: wobble(k, 12) * 2.6, colour: colours[k % colours.count])
+            x += 11
+            k += 1
+        }
     }
 
     /// Icicles of every length.
