@@ -120,7 +120,18 @@ jobs:
             echo "--- files in the bundle ---"; ls "$app" | head -80
             exit 1
           fi
-          summary="$summary icons=$icons_found/$(wc -w <<< "$wanted") iconfiles=$(ls "$app" | grep -c '^Icon-' || true)"
+          # An iPad reads its own copy of the list, if the app has one.
+          ipad_icons="none"
+          if /usr/libexec/PlistBuddy -c "Print :CFBundleIcons~ipad" "$app/Info.plist" > /dev/null 2>&1; then
+            ipad_icons="ok"
+            for icon in $wanted; do
+              if ! /usr/libexec/PlistBuddy -c "Print :CFBundleIcons~ipad:CFBundleAlternateIcons:$icon" "$app/Info.plist" > /dev/null 2>&1; then
+                ipad_icons="missing"
+                echo "::warning title=App icons on iPad::$icon is not in the iPad's list of icons"
+              fi
+            done
+          fi
+          summary="$summary icons=$icons_found/$(wc -w <<< "$wanted") ipadicons=$ipad_icons"
           echo "::notice title=IPA::$summary sha256=$(shasum -a 256 Tutti.ipa | cut -d' ' -f1)"
 
       # Where the icons went. The pictures are compiled into Assets.car, so this reads the catalog,
@@ -172,7 +183,8 @@ jobs:
   screenshots:
     name: Run in a simulator
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
-    timeout-minutes: 60
+    # The slowest simulator took an hour, most of it photographing and a few minutes of it tidying up.
+    timeout-minutes: 90
     strategy:
       # One simulator that falls over must not stop the others.
       fail-fast: false
@@ -250,12 +262,18 @@ jobs:
         run: |
           set -euo pipefail
           # The picker's own call, made in the simulator: to a theme's icon and back to the app's own.
+          # The app says how it went in Documents/icons.txt, because the simulator's log is slow to read back.
+          container=$(xcrun simctl get_app_container "$UDID" com.vicstinger.tutti data)
+          installed=$(xcrun simctl get_app_container "$UDID" com.vicstinger.tutti app)
+          mkdir -p "$container/Documents"
+          rm -f "$container/Documents/icons.txt"
           xcrun simctl launch --terminate-running-process "$UDID" com.vicstinger.tutti -demo icontest
-          sleep 10
-          xcrun simctl spawn "$UDID" log show --last 1m --style compact \
-            --predicate 'eventMessage CONTAINS "TUTTI-SMOKE"' | grep 'TUTTI-SMOKE icons' > icons.txt || true
-          sed 's/^.*TUTTI-SMOKE /TUTTI-SMOKE /' icons.txt |
-            python3 .github/scripts/annotate_errors.py --notice "App icon in the simulator"
+          sleep 12
+          {
+            echo "installed Info.plist: $(plutil -extract CFBundleIcons json -o - "$installed/Info.plist" 2>&1 | head -c 700)"
+            cat "$container/Documents/icons.txt" 2>/dev/null || echo "the app wrote nothing"
+          } > icons.txt
+          python3 .github/scripts/annotate_errors.py --notice "App icon in the simulator" < icons.txt
           if grep -q FAILED icons.txt; then exit 1; fi
 
       - name: Collect crash reports

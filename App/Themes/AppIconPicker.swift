@@ -14,31 +14,30 @@ struct AppIconPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if supported {
-                ForEach(ThemeGroup.allCases, id: \.self) { group in
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(group.title)
-                            .font(Theme.display(17, weight: .semibold))
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityAddTraits(.isHeader)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 112), spacing: 12, alignment: .top)],
-                                  alignment: .leading, spacing: 14) {
-                            ForEach(group.themes, id: \.self) { id in
-                                cell(id)
-                            }
+            // The pictures are always there. If iOS says the icon cannot be changed, a try still tells why not.
+            if !supported {
+                Text("This device says it can't change the app icon. You can still try one.")
+                    .font(Theme.label(13))
+                    .foregroundStyle(Theme.textSoft)
+            }
+            ForEach(ThemeGroup.allCases, id: \.self) { group in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(group.title)
+                        .font(Theme.display(17, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 112), spacing: 12, alignment: .top)],
+                              alignment: .leading, spacing: 14) {
+                        ForEach(group.themes, id: \.self) { id in
+                            cell(id)
                         }
                     }
                 }
-            } else {
-                Text("This device can't change the app icon.")
-                    .font(Theme.label(14))
-                    .foregroundStyle(Theme.textSoft)
             }
             if let problem {
                 Text(problem)
                     .font(Theme.label(13, weight: .semibold))
                     .foregroundStyle(Theme.sharp)
-                    .accessibilityLabel("Could not change the icon. \(problem)")
             }
         }
         .onAppear { refresh() }
@@ -100,17 +99,20 @@ struct AppIconPicker: View {
         current = AppIcons.theme(forAlternateName: UIApplication.shared.alternateIconName) ?? AppIcons.standard
     }
 
+    /// Asks iOS for the icon. The tick moves at once, and goes back if iOS says no.
     private func choose(_ id: ThemeID) {
         guard id != current, !changing else { return }
+        let before = current
         changing = true
         problem = nil
+        current = id
         let name = AppIcons.alternateName(for: id)
         Task { @MainActor in
             do {
                 try await UIApplication.shared.setAlternateIconName(name)
-                current = id
             } catch {
-                problem = error.localizedDescription
+                current = before
+                problem = "The icon did not change. \(error.localizedDescription)"
             }
             changing = false
         }

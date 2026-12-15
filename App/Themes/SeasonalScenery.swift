@@ -268,9 +268,11 @@ enum SeasonalScenery {
         r.sky([(look.deep, 0), (look.backdrop, 0.55), (look.lit, 1)])
         r.glow(at: CGPoint(x: r.w * 0.5, y: r.h), radius: r.h * 0.5, colour: look.accent, strength: 0.14)
         r.specks(count: 70, seed: 131, size: 1...2.6, ys: 0...0.7, colour: look.text, opacity: 0.15...0.6)
-        r.burst(at: CGPoint(x: r.w * 0.2, y: r.h * 0.2), radius: 72, colour: look.accent, accent: Color.white, rays: 18)
-        r.burst(at: CGPoint(x: r.w * 0.84, y: r.h * 0.13), radius: 58, colour: look.second, accent: Color.white,
-                rays: 16)
+        // Fainter than the Fourth of July's: these two sit behind the buttons at the top of the screen.
+        r.burst(at: CGPoint(x: r.w * 0.2, y: r.h * 0.2), radius: 64, colour: look.accent, accent: Color.white, rays: 18,
+                opacity: 0.55)
+        r.burst(at: CGPoint(x: r.w * 0.84, y: r.h * 0.13), radius: 50, colour: look.second, accent: Color.white,
+                rays: 16, opacity: 0.5)
         r.scatter(.sparkle, count: 18, seed: 132, size: 6...13, ys: 0...0.75,
                   colours: [look.accent, look.trim, Color.white], opacity: 0.4...0.9)
         r.scatter(.confetti, count: 46, seed: 133, size: 8...15,
@@ -507,11 +509,13 @@ enum SeasonalScenery {
     }
 
     /// A menorah with its nine lights lit: eight arms and the helper candle in the middle, standing
-    /// so that its arms rise out of the bar at the foot of the screen.
+    /// so that its arms rise out of the bar at the foot of the screen. It is as wide as it is tall, so
+    /// that the candles stay in the gap between the two buttons at the foot of the metronome and the
+    /// label of the one on the left is never written over a flame.
     private static func menorah(_ r: Room, centre: Double, holders: Double) {
         let look = r.look
         let u: Double = r.s
-        let gap: Double = min(r.w * 0.64, 270 * u) / 8.4
+        let gap: Double = 10.5 * u
         let bowl: Double = 30 * u
         let silver: Color = look.accent.opacity(0.92)
 
@@ -540,13 +544,13 @@ enum SeasonalScenery {
             let x: Double = centre + Double(light) * gap
             let seat: Double = light == 0 ? holders - 16 * u : holders
             let height: Double = (light == 0 ? 18 : 15) * u
-            r.fill(Path(roundedRect: CGRect(x: x - 5.5 * u, y: seat - 1 * u, width: 11 * u, height: 3.2 * u),
+            r.fill(Path(roundedRect: CGRect(x: x - 4.3 * u, y: seat - 1 * u, width: 8.6 * u, height: 3.2 * u),
                         cornerRadius: 1.4 * u), silver)
-            r.fill(Path(roundedRect: CGRect(x: x - 2.6 * u, y: seat - height, width: 5.2 * u, height: height),
-                        cornerRadius: 1.2 * u), Color.white.opacity(0.94))
-            let flame = CGPoint(x: x, y: seat - height - 8 * u)
-            r.halo(at: flame, radius: 26 * u, colour: look.trim, strength: 0.5)
-            r.context.stamp(.flame, at: flame, size: 16 * u, colour: look.trim, detail: Color(hex: 0xFFF6D0))
+            r.fill(Path(roundedRect: CGRect(x: x - 2.1 * u, y: seat - height, width: 4.2 * u, height: height),
+                        cornerRadius: 1.1 * u), Color.white.opacity(0.94))
+            let flame = CGPoint(x: x, y: seat - height - 7 * u)
+            r.halo(at: flame, radius: 17 * u, colour: look.trim, strength: 0.5)
+            r.context.stamp(.flame, at: flame, size: 12.5 * u, colour: look.trim, detail: Color(hex: 0xFFF6D0))
         }
     }
 

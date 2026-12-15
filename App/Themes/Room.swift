@@ -212,10 +212,11 @@ struct Room {
         }
     }
 
-    /// A burst of fireworks: rays that end in sparks, round a glow.
-    func burst(at centre: CGPoint, radius: Double, colour: Color, accent: Color, rays: Int) {
+    /// A burst of fireworks: rays that end in sparks, round a glow. `opacity` fades the whole burst,
+    /// for one that has to sit behind buttons.
+    func burst(at centre: CGPoint, radius: Double, colour: Color, accent: Color, rays: Int, opacity: Double = 1) {
         let reach: Double = radius * s
-        glow(at: centre, radius: reach * 1.5, colour: colour, strength: 0.22)
+        glow(at: centre, radius: reach * 1.5, colour: colour, strength: 0.22 * opacity)
         var spokes = Path()
         var sparks = Path()
         for k in 0..<rays {
@@ -230,9 +231,9 @@ struct Room {
             spokes.addLine(to: to)
             sparks.addPath(Path.circle(center: to, radius: 2.4 * s))
         }
-        context.stroke(spokes, with: .color(colour.opacity(0.7)),
+        context.stroke(spokes, with: .color(colour.opacity(0.7 * opacity)),
                        style: StrokeStyle(lineWidth: max(0.8, 1.8 * s), lineCap: .round))
-        context.fill(sparks, with: .color(accent.opacity(0.9)))
+        context.fill(sparks, with: .color(accent.opacity(0.9 * opacity)))
     }
 
     /// A row of arches along an edge, like lace or a scalloped trim.

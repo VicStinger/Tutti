@@ -15,6 +15,22 @@ enum DemoFlags {
     static func acknowledge(_ serial: String, in folder: URL) {
         try? serial.write(to: folder.appendingPathComponent("ack.txt"), atomically: true, encoding: .utf8)
     }
+
+    /// Says how the icon test went, into the system log and as a line of Documents/icons.txt.
+    /// The system log of a simulator is slow to read back, so the screenshot job reads the file.
+    static func noteIcons(_ text: String) {
+        NSLog("TUTTI-SMOKE icons %@", text)
+        guard let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let file = folder.appendingPathComponent("icons.txt")
+        let line = Data((text + "\n").utf8)
+        if let handle = try? FileHandle(forWritingTo: file) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: line)
+            try? handle.close()
+        } else {
+            try? line.write(to: file)
+        }
+    }
 }
 
 extension AppModel {
@@ -131,7 +147,8 @@ extension AppModel {
                 // The icon in use is the one that goes with the theme, so the tick shows on a themed icon.
                 DemoFlags.shownIcon = ThemeID(rawValue: theme ?? "hall")
             }
-            after(1) { self.choosingTheme = true }
+            // After the sheet before it has finished going away: one asked for too soon is dropped.
+            after(1.8) { self.choosingTheme = true }
         case "icontest":
             runIconSmokeTest()
         case "linkmetronome":
@@ -173,9 +190,10 @@ extension AppModel {
             guard words.count >= 3 else { return }
             let colours: String? = words.count > 3 ? words[3] : nil
             self.showDemo(words[1], theme: words[2], colours: colours, reset: true)
-            // Sheets open after a second and the picker scrolls a moment later, so this waits for them.
+            // Sheets open after a second or two and the picker scrolls a moment later, so this waits for them.
             let serial = words[0]
-            self.after(words[1] == "widgets" ? 3.6 : 2.8) { DemoFlags.acknowledge(serial, in: folder) }
+            let wait: Double = words[1] == "widgets" ? 3.6 : (words[1].hasPrefix("picker") ? 4.0 : 2.8)
+            self.after(wait) { DemoFlags.acknowledge(serial, in: folder) }
         }
     }
 
@@ -192,24 +210,30 @@ extension AppModel {
         settings.rampOn = true
     }
 
-    /// Asks the system to change the icon, as the picker does, and reports how that went.
+    /// Asks the system to change the icon, as the picker does, and reports how that went: what the
+    /// app's own Info.plist says about its icons, then each change and how long it took to answer.
     private func runIconSmokeTest() {
         let app = UIApplication.shared
-        NSLog("TUTTI-SMOKE icons supported=%ld alternates=%ld now=%@", app.supportsAlternateIcons ? 1 : 0,
-              AppIcons.alternateNames.count, app.alternateIconName ?? "none")
+        let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+        let listed: Int = (icons?["CFBundleAlternateIcons"] as? [String: Any])?.count ?? 0
+        let keys: String = icons?.keys.sorted().joined(separator: ",") ?? "none"
+        DemoFlags.noteIcons("os=\(UIDevice.current.systemVersion) supported=\(app.supportsAlternateIcons) "
+            + "listed=\(listed) keys=\(keys) alternates=\(AppIcons.alternateNames.count) "
+            + "now=\(app.alternateIconName ?? "none")")
         let name = AppIcons.alternateName(for: .christmas) ?? "none"
+        after(8) { DemoFlags.noteIcons("8 seconds on, now=\(app.alternateIconName ?? "none")") }
         Task { @MainActor in
             do {
                 try await app.setAlternateIconName(name)
-                NSLog("TUTTI-SMOKE icons changed to=%@ now=%@", name, app.alternateIconName ?? "none")
+                DemoFlags.noteIcons("changed to=\(name) now=\(app.alternateIconName ?? "none")")
             } catch {
-                NSLog("TUTTI-SMOKE icons change to=%@ FAILED %@", name, String(describing: error))
+                DemoFlags.noteIcons("change to=\(name) FAILED \(error)")
             }
             do {
                 try await app.setAlternateIconName(nil)
-                NSLog("TUTTI-SMOKE icons changed back now=%@", app.alternateIconName ?? "none")
+                DemoFlags.noteIcons("changed back now=\(app.alternateIconName ?? "none")")
             } catch {
-                NSLog("TUTTI-SMOKE icons change back FAILED %@", String(describing: error))
+                DemoFlags.noteIcons("change back FAILED \(error)")
             }
         }
     }
