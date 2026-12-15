@@ -123,6 +123,19 @@ jobs:
           summary="$summary icons=$icons_found/$(wc -w <<< "$wanted") iconfiles=$(ls "$app" | grep -c '^Icon-' || true)"
           echo "::notice title=IPA::$summary sha256=$(shasum -a 256 Tutti.ipa | cut -d' ' -f1)"
 
+      # Where the icons went. The pictures are compiled into Assets.car, so this reads the catalog,
+      # and the Info.plist entries that tell iOS which icon is which.
+      - name: Look at the app icons in the IPA
+        continue-on-error: true
+        run: |
+          app=Payload/Tutti.app
+          xcrun assetutil --info "$app/Assets.car" > "$RUNNER_TEMP/catalog.json"
+          loose=$(ls "$app" | grep -i -E 'icon|\.png$' | tr '\n' ' ' || true)
+          alternate=$(plutil -extract CFBundleIcons.CFBundleAlternateIcons.Icon-sheet json -o - "$app/Info.plist" 2>&1 | head -c 500)
+          primary=$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon json -o - "$app/Info.plist" 2>&1 | head -c 500)
+          catalog=$(python3 .github/scripts/inspect_icons.py "$RUNNER_TEMP/catalog.json")
+          echo "::notice title=App icons in the IPA::$catalog | loose files: ${loose:-none} | Icon-sheet: $alternate | primary: $primary"
+
       - name: Explain what failed
         if: failure()
         run: python3 .github/scripts/annotate_errors.py test.log build.log
