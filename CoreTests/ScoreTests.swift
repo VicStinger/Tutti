@@ -46,7 +46,7 @@ final class ScoreEditingTests: XCTestCase {
 
     func testNoteValuesSplitIntoPlainAndDotted() {
         XCTAssertEqual(ScoreDuration.decompose(1440), [1440])
-        XCTAssertEqual(ScoreDuration.decompose(1680), [960, 480, 240])
+        XCTAssertEqual(ScoreDuration.decompose(1680), [1440, 240])
         XCTAssertEqual(ScoreDuration.decompose(1920 + 480), [1920, 480])
         XCTAssertEqual(ScoreDuration.valueAndDots(720)?.value, 480)
         XCTAssertEqual(ScoreDuration.valueAndDots(720)?.dots, 1)
@@ -126,8 +126,8 @@ final class ScoreEditingTests: XCTestCase {
         score.put(part: 0, at: 1680, pitches: [pitch("D", 4)], ticks: 240)
         XCTAssertTrue(score.isConsistent)
         let events = score.parts[0].measures[0].events
-        XCTAssertEqual(events.map { $0.ticks }, [960, 480, 240, 240])
-        XCTAssertEqual(events.map { $0.tie }, [true, true, false, false])
+        XCTAssertEqual(events.map { $0.ticks }, [1440, 240, 240])
+        XCTAssertEqual(events.map { $0.tie }, [true, false, false])
     }
 
     func testChangingTheTimeSignatureKeepsTheMusic() {
