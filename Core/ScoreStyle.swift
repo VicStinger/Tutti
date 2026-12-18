@@ -51,9 +51,17 @@ public struct ScoreStyle: Hashable, Sendable {
         }
         let accent = readable(accentSource, on: paper, ratio: 3.4)
         var playhead = readable(playheadSource, on: paper, ratio: 3.4)
-        if playhead.contrast(with: accent) < 1.25 {
-            // Keep the two apart: the playhead takes the theme's other colour.
-            playhead = readable(palette.second, on: paper, ratio: 3.4)
+        if apart(playhead, accent) < 0.3 {
+            // Keep the two apart: the playhead takes the first of the theme's other colours that differs.
+            var chosen = ink
+            for source in [palette.second, palette.flat, palette.sharp, palette.inTune] {
+                let candidate = readable(source, on: paper, ratio: 3.4)
+                if apart(candidate, accent) >= 0.3 {
+                    chosen = candidate
+                    break
+                }
+            }
+            playhead = chosen
         }
         let staff = readable(ink.mixed(with: paper, by: 0.14), on: paper, ratio: 5)
         let soft = readable(classic ? RGB(0x5A544A) : palette.textSoft, on: paper, ratio: 4.5)
@@ -67,8 +75,23 @@ public struct ScoreStyle: Hashable, Sendable {
         default: finish = .frame
         }
         let rule = readable(theme == .hall ? palette.accent : palette.trim, on: paper, ratio: 1.6)
+        // A pale tint of the accent, kept light enough for the notes to read on it.
+        var share = 0.8
+        var wash = accent.mixed(with: paper, by: share)
+        while ink.contrast(with: wash) < 7 && share < 0.97 {
+            share += 0.03
+            wash = accent.mixed(with: paper, by: share)
+        }
         return ScoreStyle(paper: paper, ink: ink, staff: staff, soft: soft, accent: accent,
-                          wash: accent.mixed(with: paper, by: 0.8), playhead: playhead, rule: rule, finish: finish)
+                          wash: wash, playhead: playhead, rule: rule, finish: finish)
+    }
+
+    /// How different two colours look, as a distance in RGB.
+    static func apart(_ a: RGB, _ b: RGB) -> Double {
+        let dr = a.red - b.red
+        let dg = a.green - b.green
+        let db = a.blue - b.blue
+        return (dr * dr + dg * dg + db * db).squareRoot()
     }
 
     /// Moves `color` towards black or white, whichever reads against `paper`, until the contrast reaches `ratio`.

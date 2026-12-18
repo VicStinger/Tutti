@@ -35,6 +35,14 @@ final class AppSettings {
     var rampStep: Int { didSet { store.set(rampStep, forKey: "rampStep") } }
     var rampBars: Int { didSet { store.set(rampBars, forKey: "rampBars") } }
 
+    /// Compose: how big the page is (0 small, 1 medium, 2 large), and how a score plays back.
+    var composeZoom: Int { didSet { store.set(composeZoom, forKey: "composeZoom") } }
+    var composeClick: Bool { didSet { store.set(composeClick, forKey: "composeClick") } }
+    var composeCountIn: Bool { didSet { store.set(composeCountIn, forKey: "composeCountIn") } }
+    var composeFollow: Bool { didSet { store.set(composeFollow, forKey: "composeFollow") } }
+    /// White paper and black ink in every theme, instead of the theme's own page.
+    var composeClassic: Bool { didSet { store.set(composeClassic, forKey: "composeClassic") } }
+
     @ObservationIgnored private let store: UserDefaults
 
     init(store: UserDefaults = .standard) {
@@ -72,6 +80,11 @@ final class AppSettings {
         let savedStep: Int = store.object(forKey: "rampStep") as? Int ?? 4
         let savedBars: Int = store.object(forKey: "rampBars") as? Int ?? 4
         let saved = TempoRamp(goal: savedGoal, step: savedStep, every: savedBars)
+        composeZoom = min(2, max(0, store.object(forKey: "composeZoom") as? Int ?? 1))
+        composeClick = store.object(forKey: "composeClick") as? Bool ?? false
+        composeCountIn = store.object(forKey: "composeCountIn") as? Bool ?? false
+        composeFollow = store.object(forKey: "composeFollow") as? Bool ?? true
+        composeClassic = store.object(forKey: "composeClassic") as? Bool ?? false
         rampOn = store.object(forKey: "rampOn") as? Bool ?? false
         rampGoal = saved.goal
         rampStep = saved.step

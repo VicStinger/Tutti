@@ -16,6 +16,7 @@ struct RootView: View {
                 case .tuner: TunerView()
                 case .drone: DroneView()
                 case .metronome: MetronomeView()
+                case .compose: ComposeView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -64,7 +65,7 @@ struct RootView: View {
             Wordmark()
                 .fixedSize()
             Spacer(minLength: 6)
-            if app.tab != .metronome {
+            if app.tab != .metronome && app.tab != .compose {
                 Button {
                     app.choosingInstrument = true
                 } label: {
@@ -161,6 +162,7 @@ struct RootView: View {
         case .tuner: return false
         case .drone: return app.drone.isPlaying
         case .metronome: return app.metronome.isRunning
+        case .compose: return app.compose.isPlaying
         }
     }
 }

@@ -290,7 +290,9 @@ final class ScoreStyleTests: XCTestCase {
     func testSchoolColoursReachThePage() {
         let red = ScoreStyle.of(.school, primary: RGB(0xC8102E), secondary: RGB(0xFFC629))
         let blue = ScoreStyle.of(.school, primary: RGB(0x1F4FB8), secondary: RGB(0xFFC629))
-        XCTAssertNotEqual(red.accent, blue.accent)
+        XCTAssertNotEqual(red.paper, blue.paper)
+        let sky = ScoreStyle.of(.school, primary: RGB(0xC8102E), secondary: RGB(0x41B6E6))
+        XCTAssertNotEqual(red.accent, sky.accent)
     }
 
     func testThemesKeepTheirOwnCharacter() {

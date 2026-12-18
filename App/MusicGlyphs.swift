@@ -6,9 +6,13 @@ enum Smufl {
     static let gClef: UniChar = 0xE050
     static let flat: UniChar = 0xE260
     static let sharp: UniChar = 0xE262
+    static let wholeNote: UniChar = 0xECA2
     static let halfNote: UniChar = 0xECA3
     static let quarterNote: UniChar = 0xECA5
     static let eighthNote: UniChar = 0xECA7
+    static let sixteenthNote: UniChar = 0xECA9
+    static let thirtySecondNote: UniChar = 0xECAB
+    static let sixtyFourthNote: UniChar = 0xECAD
     static let augmentationDot: UniChar = 0xECB7
 
     static func timeSignatureDigit(_ digit: Int) -> UniChar {
@@ -34,6 +38,8 @@ enum MusicFont {
         var codes: [UniChar] = [Smufl.gClef, Smufl.flat, Smufl.sharp, Smufl.halfNote, Smufl.quarterNote,
                                 Smufl.eighthNote, Smufl.augmentationDot]
         codes += (0...9).map { Smufl.timeSignatureDigit($0) }
+        codes += [Smufl.wholeNote, Smufl.sixteenthNote, Smufl.thirtySecondNote, Smufl.sixtyFourthNote]
+        codes += ScoreGlyph.all
 
         var result: [UniChar: Path] = [:]
         for code in codes {

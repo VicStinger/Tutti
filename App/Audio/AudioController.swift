@@ -10,16 +10,30 @@ enum AudioError: LocalizedError {
     }
 }
 
-/// Owns the audio hardware: one engine that makes sound (metronome and drone)
-/// and a second one that only exists while the tuner is listening, so the
-/// microphone is never open unless the tuner is on screen.
+/// Where a score is as heard right now.
+struct ScoreHead {
+    var running = false
+    var countingIn = false
+    /// Seconds into the piece. Negative during the count-in.
+    var seconds = 0.0
+
+    static let stopped = ScoreHead()
+}
+
+/// Owns the audio hardware: one engine that makes sound (metronome, drone and
+/// scores) and a second one that only exists while the tuner is listening, so
+/// the microphone is never open unless the tuner is on screen.
 final class AudioController {
     private struct RenderState {
         var clicks: ClickSequencer
         var drone: DroneSynth
+        var score: ScorePlayer
         /// Where the metronome was at the start of the latest buffer, and when that was.
         var snapshot = ClickPosition.stopped
         var snapshotTime = 0.0
+        /// The same for the score.
+        var scoreHead = ScoreHead.stopped
+        var scoreTime = 0.0
     }
 
     var onInterruptionBegan: (() -> Void)?
@@ -38,7 +52,8 @@ final class AudioController {
         let pattern = ClickPattern(bpm: 120, meter: .common, divisions: 1, accents: Meter.common.defaultAccents)
         state = OSAllocatedUnfairLock(uncheckedState: RenderState(
             clicks: ClickSequencer(sampleRate: Self.sampleRate, pattern: pattern),
-            drone: DroneSynth(sampleRate: Self.sampleRate)
+            drone: DroneSynth(sampleRate: Self.sampleRate),
+            score: ScorePlayer(sampleRate: Self.sampleRate)
         ))
         observeSession()
     }
@@ -102,6 +117,51 @@ final class AudioController {
         pauseOutputWhenIdle()
     }
 
+    // MARK: - Scores
+
+    /// Plays a score from `seconds`, after `countIn` clicks, and optionally round and round a stretch of it.
+    func playScore(_ timeline: ScoreTimeline, from seconds: Double, countIn: Int, click: Bool,
+                   loop: (start: Double, end: Double)?) throws {
+        try startOutput()
+        state.withLockUnchecked { state in
+            state.score.start(timeline, from: seconds, countIn: countIn, click: click, loop: loop)
+            state.scoreHead = ScoreHead(running: true, countingIn: countIn > 0, seconds: state.score.songSeconds)
+            state.scoreTime = CACurrentMediaTime()
+        }
+    }
+
+    func stopScore() {
+        state.withLockUnchecked { state in
+            state.score.stop()
+            state.scoreHead = .stopped
+        }
+        pauseOutputWhenIdle()
+    }
+
+    var scoreIsRunning: Bool {
+        state.withLockUnchecked { $0.score.isRunning }
+    }
+
+    /// Where the score is as heard at `time` (the `CACurrentMediaTime` clock), allowing for output latency.
+    func scoreHead(at time: Double = CACurrentMediaTime()) -> ScoreHead {
+        let (head, headTime) = state.withLockUnchecked { ($0.scoreHead, $0.scoreTime) }
+        guard head.running else { return .stopped }
+        var heard = head
+        heard.seconds += time - headTime - session.outputLatency
+        return heard
+    }
+
+    /// One note, to hear what was just entered.
+    func auditionNote(midi: Int, sound: ScoreSound, velocity: Int = 80) {
+        do {
+            try startOutput()
+        } catch {
+            return
+        }
+        state.withLockUnchecked { $0.score.audition(midi: midi, sound: sound, velocity: velocity) }
+        pauseOutputWhenIdle()
+    }
+
     // MARK: - Microphone
 
     /// Starts the microphone. `onSamples` is called off the main thread with mono samples.
@@ -158,7 +218,7 @@ final class AudioController {
     }
 
     private var isMakingSound: Bool {
-        state.withLockUnchecked { $0.clicks.isRunning || $0.drone.isSounding }
+        state.withLockUnchecked { $0.clicks.isRunning || $0.drone.isSounding || $0.score.isSounding }
     }
 
     private func pauseOutputWhenIdle() {
@@ -184,8 +244,12 @@ final class AudioController {
             lock.withLockUnchecked { state in
                 state.snapshot = state.clicks.position
                 state.snapshotTime = time
+                state.scoreHead = ScoreHead(running: state.score.isRunning, countingIn: state.score.isCountingIn,
+                                            seconds: state.score.songSeconds)
+                state.scoreTime = time
                 state.clicks.render(into: samples)
                 state.drone.render(into: samples)
+                state.score.render(into: samples)
             }
             for i in 0..<samples.count {
                 samples[i] = max(-1, min(1, samples[i]))

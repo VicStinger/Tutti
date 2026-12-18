@@ -4,12 +4,14 @@ enum AppTab: String, CaseIterable {
     case tuner
     case drone
     case metronome
+    case compose
 
     var title: String {
         switch self {
         case .tuner: return "Tuner"
         case .drone: return "Drone"
         case .metronome: return "Metronome"
+        case .compose: return "Compose"
         }
     }
 
@@ -18,6 +20,7 @@ enum AppTab: String, CaseIterable {
         case .tuner: return "tuningfork"
         case .drone: return "waveform"
         case .metronome: return "metronome"
+        case .compose: return "music.note.list"
         }
     }
 }
@@ -38,6 +41,7 @@ final class AppModel {
     let tuner: TunerModel
     let drone: DroneModel
     let metronome: MetronomeModel
+    let compose: ComposeModel
 
     init() {
         let settings = AppSettings()
@@ -47,11 +51,13 @@ final class AppModel {
         tuner = TunerModel(audio: audio, settings: settings)
         drone = DroneModel(audio: audio, settings: settings)
         metronome = MetronomeModel(audio: audio, settings: settings)
+        compose = ComposeModel(audio: audio, settings: settings)
 
         audio.onInterruptionBegan = { [weak self] in
             self?.metronome.stop()
             self?.drone.stop()
             self?.tuner.stop()
+            self?.compose.stopPlayback()
         }
         audio.onInterruptionEnded = { [weak self] in
             self?.resumeTuner()
@@ -79,8 +85,11 @@ final class AppModel {
     func scenePhaseChanged(to phase: ScenePhase) {
         switch phase {
         case .active: resumeTuner()
-        case .background: tuner.stop()
-        default: break
+        case .background:
+            tuner.stop()
+            compose.saveNow()
+        case .inactive: compose.saveNow()
+        @unknown default: break
         }
     }
 
@@ -103,6 +112,6 @@ final class AppModel {
     }
 
     var keepsScreenAwake: Bool {
-        metronome.isRunning || drone.isPlaying || tuner.status == .listening
+        metronome.isRunning || drone.isPlaying || compose.isPlaying || tuner.status == .listening
     }
 }
