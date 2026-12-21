@@ -1,6 +1,6 @@
 # Tutti
 
-A tuner, drone and metronome for concert band. iPhone and iPad, iOS 17 or later.
+A tuner, drone, metronome and sheet music editor for concert band. iPhone and iPad, iOS 17 or later.
 
 <p>
   <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-intune.png" width="24%" alt="Strobe tuner showing a note in tune">
@@ -32,10 +32,31 @@ A tuner, drone and metronome for concert band. iPhone and iPad, iOS 17 or later.
 - A speed builder: start slow and the tempo climbs a few beats every few bars, exactly on the bar line, until it reaches your goal.
 - Keeps going while you read music in another app or lock the screen.
 
+**Compose**
+- Write your own music on a real staff, and play it back. Scores are saved on your device.
+- Three ways to put notes in: type them by letter, tap them onto the staff, or pick notes to change them.
+- Note values from whole to 64th, dotted notes and triplets, rests, ties and chords.
+- Dynamics from *ppp* to *fff* and *sfz*, crescendo and diminuendo hairpins, slurs, staccato, staccatissimo, tenuto, accent, marcato, trill, breath mark and fermata. Playback follows them.
+- Several parts, each for its own band instrument, clef and sound, with key and time signatures, pickup bars and tempo.
+- Loop, metronome click, count in, and a playhead that follows along.
+- Send a score as a MIDI file or a Tutti score, and import one back.
+- The page is dressed in whichever theme you use, or switch to white paper.
+
 **Widgets**
 - *Tune-up notes*: the notes your band tunes to, written for your instrument. A B♭ clarinet sees C, G and B. Tap a note and the app opens with that pitch droning.
 - *Metronome tempos*: a few tempos to tap, each one starting the metronome. Write `80>120` for a speed builder.
 - Home screen (small and medium) and lock screen (circular, rectangular and inline). Both can wear any of the nineteen themes.
+
+## Compose
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-compose.png" width="24%" alt="A score being typed, with the note keys below the page">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-compose-triplet.png" width="24%" alt="Typing triplets">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-compose-marks.png" width="24%" alt="Adding articulations to a picked note">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/sheet-compose-spans.png" width="24%" alt="Hairpins and slurs in the Sheet Music theme">
+</p>
+
+For a triplet, choose a note value and press the **3** beside the dot. The first note makes the whole triplet, with rests to fill in. For dynamics and articulations, pick a note and open **Edit**, then **Marks** (the **Marks** key while typing goes straight to the last note). For a hairpin or a slur, pick the first note, turn on **Range** and pick the last one.
 
 ## Widgets and the speed builder
 
@@ -172,7 +193,7 @@ Open `Tutti.xcodeproj` in Xcode 16 or later, choose your team under Signing, and
 Every push to `main` also builds on GitHub Actions: it runs the tests, publishes the IPA to a release, then opens the app in a simulator and saves the pictures above to the `screenshots` branch. A push to a branch named `dev/...` does the same checks and takes the pictures (into `screenshots-dev`), but publishes nothing.
 
 ```
-Core/        pitch detection, metronome timing, speed builder, links, drone and conducting maths, palettes, the theme calendar and the app icon names
+Core/        the score (editing, layout, playback, MIDI), pitch detection, metronome timing, speed builder, links, drone and conducting maths, palettes, the theme calendar and the app icon names
 App/         the SwiftUI app and audio engine
 WidgetViews/ what the widgets draw (the app also shows them in its screenshot demos)
 Widgets/     the widget extension: settings, timelines and the bundle
