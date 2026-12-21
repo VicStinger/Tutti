@@ -79,6 +79,18 @@ struct ScorePageView: View {
             .onChange(of: compose.isPlaying) { _, playing in
                 if !playing { followedSystem = -1 }
             }
+            // Switching pages in the editor changes the panel's height, which can hide the picked note.
+            .task(id: "\(compose.mode) \(compose.selection != nil) \(compose.editPage) \(compose.markPage)") {
+                // Give the panel a moment to settle at its new height.
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled, compose.mode == .edit, !compose.isPlaying,
+                      let selection = compose.selection else { return }
+                let measure = compose.score.locate(selection.from).measure
+                guard let system = page.systems.first(where: { measure >= $0.firstMeasure && measure <= $0.lastMeasure }) else { return }
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    proxy.scrollTo(system.index, anchor: nil)
+                }
+            }
             .onChange(of: compose.cursor) { _, _ in
                 guard compose.mode != .edit, !compose.isPlaying else { return }
                 let measure = compose.cursorMeasure
