@@ -132,5 +132,6 @@ public enum ScoreFile {
             }
             score.cleanTies(part: p)
         }
+        score.normalizeSpans()
     }
 }

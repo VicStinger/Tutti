@@ -21,16 +21,26 @@ public struct SoundingNote: Sendable, Equatable {
 }
 
 extension Score {
+    /// How far a hairpin moves the loudness when no dynamic says where it ends up.
+    static let crescendoReach = 1.35
+    static let diminuendoReach = 0.7
+
     public func soundingNotes() -> [SoundingNote] {
         var out: [SoundingNote] = []
+        let beat = max(1, time.beatTicks)
         for (p, part) in parts.enumerated() where !part.muted {
             let events = placedEvents(part: p)
-            var running = ScoreDynamic.mf
+            let all = spans(part: p)
+            let hairpins = all.filter { $0.isHairpin }
+            let slurs = all.filter { $0.kind == .slur }
+            // The loudness a dynamic sets stays until the next one. A hairpin moves it, and sforzando is for one note.
+            var level = Double(ScoreDynamic.mf.velocity)
+            var hairpinFrom: [Int: Double] = [:]
             var i = 0
             while i < events.count {
                 let item = events[i]
                 let event = item.event
-                if let dynamic = event.dynamic { running = dynamic }
+                if let dynamic = event.dynamic, dynamic.isLevel { level = Double(dynamic.velocity) }
                 if event.isRest {
                     i += 1
                     continue
@@ -42,17 +52,60 @@ extension Score {
                     j += 1
                     total += events[j].event.ticks
                 }
-                var velocity = running.velocity
+
+                var loudness = level
+                for (h, hairpin) in hairpins.enumerated() where item.start >= hairpin.startTick && item.start <= hairpin.endTick {
+                    if item.start == hairpin.startTick {
+                        hairpinFrom[h] = level
+                    } else if let from = hairpinFrom[h] {
+                        let reach = hairpin.kind == .crescendo ? Score.crescendoReach : Score.diminuendoReach
+                        var target = from * reach
+                        let ending = parts[p].measures[hairpin.last.measure].events[hairpin.last.index]
+                        if let dynamic = ending.dynamic, dynamic.isLevel { target = Double(dynamic.velocity) }
+                        let along = Double(item.start - hairpin.startTick) / Double(max(1, hairpin.endTick - hairpin.startTick))
+                        loudness = from + (target - from) * along
+                        if item.start == hairpin.endTick { level = target }
+                    }
+                }
+
+                var velocity = loudness
+                if event.dynamic == .sfz { velocity = Double(ScoreDynamic.sfz.velocity) }
                 if event.marks.contains(.accent) { velocity += 14 }
                 if event.marks.contains(.marcato) { velocity += 18 }
+
                 var factor = 0.94
-                if event.marks.contains(.staccato) { factor = 0.45 }
+                let slurred = slurs.contains { item.start >= $0.startTick && item.start < $0.endTick }
+                if slurred {
+                    factor = 1.0
+                } else if slurs.contains(where: { item.start == $0.endTick }) {
+                    factor = 0.9
+                }
+                if event.marks.contains(.staccatissimo) {
+                    factor = 0.25
+                } else if event.marks.contains(.staccato) {
+                    factor = slurred ? 0.75 : 0.45
+                }
                 if event.marks.contains(.marcato) { factor = min(factor, 0.65) }
                 if event.marks.contains(.tenuto) { factor = 1.0 }
+                if event.marks.contains(.breath) {
+                    // Leave a gap of nearly half a beat for the breath.
+                    factor = min(factor, max(0.4, 1.0 - 0.4 * Double(beat) / Double(total)))
+                }
+
                 let ref = ScoreRef(part: p, measure: item.measure, index: item.index)
+                let loud = max(1, min(127, Int(velocity.rounded())))
                 for pitch in event.pitches {
-                    out.append(SoundingNote(part: p, start: item.start, ticks: total, midi: pitch.midi - part.transposition,
-                                            velocity: max(1, min(127, velocity)), lengthFactor: factor, ref: ref))
+                    let midi = pitch.midi - part.transposition
+                    if event.marks.contains(.trill), let shake = trillSteps(for: pitch, total: total) {
+                        for step in shake {
+                            out.append(SoundingNote(part: p, start: item.start + step.offset, ticks: step.ticks,
+                                                    midi: step.upper ? midi + step.interval : midi, velocity: loud,
+                                                    lengthFactor: 0.95, ref: ref))
+                        }
+                    } else {
+                        out.append(SoundingNote(part: p, start: item.start, ticks: total, midi: midi, velocity: loud,
+                                                lengthFactor: factor, ref: ref))
+                    }
                 }
                 i = j + 1
             }
@@ -60,6 +113,25 @@ extension Score {
         out.sort { a, b in
             if a.start != b.start { return a.start < b.start }
             return a.midi < b.midi
+        }
+        return out
+    }
+
+    /// A trill shakes the written note with the next note up in the key, in 32nd notes, and ends on the written one.
+    /// Notes too short for that are played as they are.
+    private func trillSteps(for pitch: NotePitch, total: Int) -> [(offset: Int, ticks: Int, upper: Bool, interval: Int)]? {
+        let size = total >= 480 ? 60 : max(30, total / 4)
+        var count = total / size
+        if count < 3 { return nil }
+        if count % 2 == 0 { count -= 1 }
+        let above = NotePitch(step: pitch.step + 1)
+        let upper = NotePitch(step: above.step, alter: key.alter(letter: above.letter))
+        let interval = max(1, upper.midi - pitch.midi)
+        var out: [(offset: Int, ticks: Int, upper: Bool, interval: Int)] = []
+        for k in 0..<count {
+            let last = k == count - 1
+            let length = last ? total - size * k : size
+            out.append((offset: size * k, ticks: length, upper: k % 2 == 1, interval: interval))
         }
         return out
     }

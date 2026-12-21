@@ -118,6 +118,7 @@ extension Score {
             if let last = out.last, !last.isRest, last.tie, !event.isRest, event.pitches == last.pitches {
                 out[out.count - 1].ticks += event.ticks
                 out[out.count - 1].tie = event.tie
+                out[out.count - 1].marks.formUnion(event.marks.intersection([.slurEnd, .hairpinEnd]))
             } else {
                 out.append(event)
             }
@@ -127,10 +128,23 @@ extension Score {
 
     /// Replaces [absolute, absolute + ticks) with a note, chord or (when `pitches` is empty) rest, splitting it
     /// at barlines with ties. Returns the tick where the new music ends.
+    ///
+    /// A triplet note or rest is entered into the triplet that holds its place, or makes a new one with rests in
+    /// the slots it does not fill. When there is no room for that in the bar nothing changes and `absolute` comes
+    /// back, unless `strict` is off, which puts it down as it is. With `literal` the length is taken as it is, to
+    /// clear an exact stretch of time.
     @discardableResult
     public mutating func put(part: Int, at absolute: Int, pitches: [NotePitch], ticks: Int, tie: Bool = false,
-                             marks: ScoreMarks = [], dynamic: ScoreDynamic? = nil, extend: Bool = true) -> Int {
+                             marks: ScoreMarks = [], dynamic: ScoreDynamic? = nil, extend: Bool = true,
+                             strict: Bool = true, literal: Bool = false) -> Int {
         guard parts.indices.contains(part), ticks > 0, absolute >= 0 else { return absolute }
+        if !literal && ScoreDuration.isTriplet(ticks) {
+            if let end = putTriplet(part: part, at: absolute, pitches: pitches, ticks: ticks, tie: tie, marks: marks,
+                                    dynamic: dynamic, extend: extend) {
+                return end
+            }
+            if strict { return absolute }
+        }
         let end = absolute + ticks
         if extend {
             while measureStart(measureCount) < end && measureCount < Score.maxMeasures { addMeasures(1) }
@@ -157,7 +171,8 @@ extension Score {
     }
 
     private mutating func overwrite(part: Int, measure m: Int, at t: Int, length n: Int, pitches: [NotePitch], tie: Bool,
-                                    marks: ScoreMarks, dynamic: ScoreDynamic?) {
+                                    marks: ScoreMarks, dynamic: ScoreDynamic?, insideTriplet: Bool = false) {
+        if !insideTriplet { dissolveTriplets(part: part, measure: m, from: t, to: t + n) }
         var before: [ScoreEvent] = []
         var after: [ScoreEvent] = []
         var position = 0
@@ -172,9 +187,16 @@ extension Score {
             } else {
                 if s < t {
                     if event.isRest {
-                        before.append(.rest(t - s))
+                        if insideTriplet {
+                            before.append(contentsOf: ScoreDuration.tripletRests(from: 0, to: t - s).map { ScoreEvent.rest($0) })
+                        } else {
+                            before.append(.rest(t - s))
+                        }
                     } else {
-                        let sizes = ScoreDuration.decompose(t - s)
+                        // What is left of a triplet note stays in triplet note values, so the triplet still adds up.
+                        let sizes = insideTriplet && ScoreDuration.isTriplet(event.ticks)
+                            ? ScoreDuration.tripletRests(from: 0, to: t - s)
+                            : ScoreDuration.decompose(t - s)
                         for (k, size) in sizes.enumerated() {
                             var head = event
                             head.ticks = size
@@ -188,7 +210,11 @@ extension Score {
                     }
                 }
                 if f > t + n {
-                    after.append(.rest(f - (t + n)))
+                    if insideTriplet {
+                        after.append(contentsOf: ScoreDuration.tripletRests(from: 0, to: f - (t + n)).map { ScoreEvent.rest($0) })
+                    } else {
+                        after.append(.rest(f - (t + n)))
+                    }
                 }
             }
         }
@@ -207,11 +233,21 @@ extension Score {
         normalizeMeasure(part: part, measure: m)
     }
 
-    /// Merges neighbouring rests and writes them in the beat-aligned sizes a reader expects.
+    /// Merges neighbouring rests and writes them in the beat-aligned sizes a reader expects. The rests inside a
+    /// triplet stay inside it, because the triplet is what gives them their length.
     mutating func normalizeMeasure(part: Int, measure m: Int) {
         let events = parts[part].measures[m].events
         let capacity = capacity(ofMeasure: m)
         let offset = restOffset(m)
+
+        // Which triplet each event belongs to, or -1. A triplet that holds no notes is only rests.
+        var owner = [Int](repeating: -1, count: events.count)
+        for (id, group) in ScoreDuration.tripletGroups(in: events).enumerated() {
+            if events[group.first...group.last].contains(where: { !$0.isRest }) {
+                for k in group.first...group.last { owner[k] = id }
+            }
+        }
+
         var out: [ScoreEvent] = []
         var i = 0
         var tick = 0
@@ -225,11 +261,13 @@ extension Score {
             }
             var j = i
             var run = 0
-            while j < events.count && events[j].isRest {
+            while j < events.count && events[j].isRest && owner[j] == owner[i] {
                 run += events[j].ticks
                 j += 1
             }
-            if run == capacity {
+            if owner[i] >= 0 {
+                for size in ScoreDuration.tripletRests(from: tick, to: tick + run) { out.append(.rest(size)) }
+            } else if run == capacity {
                 out.append(.rest(capacity))
             } else {
                 for size in ScoreDuration.restFill(from: tick + offset, to: tick + offset + run, time: time) {
@@ -242,10 +280,138 @@ extension Score {
         parts[part].measures[m] = ScoreMeasure(events: out)
     }
 
+    // MARK: Triplets
+
+    /// A plain note cannot cut a triplet through one of its notes. When a new note would, the triplet becomes a
+    /// rest first, so that what is left over is always whole notes and rests.
+    private mutating func dissolveTriplets(part: Int, measure m: Int, from start: Int, to end: Int) {
+        let events = parts[part].measures[m].events
+        let groups = ScoreDuration.tripletGroups(in: events)
+        guard !groups.isEmpty else { return }
+        var starts: [Int] = []
+        var acc = 0
+        for event in events {
+            starts.append(acc)
+            acc += event.ticks
+        }
+        var cut: [ScoreDuration.TripletGroup] = []
+        for group in groups {
+            for k in group.first...group.last {
+                let s = starts[k]
+                let f = s + events[k].ticks
+                if (s < start && start < f) || (s < end && end < f) {
+                    cut.append(group)
+                    break
+                }
+            }
+        }
+        guard !cut.isEmpty else { return }
+        var out = events
+        for group in cut.reversed() {
+            out.replaceSubrange(group.first...group.last, with: [ScoreEvent.rest(group.span)])
+        }
+        parts[part].measures[m] = ScoreMeasure(events: out)
+        for group in cut { cleanTies(part: part, before: measureStart(m) + group.start) }
+    }
+
+    /// Enters one note or rest of a triplet. A triplet that is already there takes it in the slot it falls in. A new
+    /// one is made whole, with rests in the slots that are not filled, so its other notes only have to be entered.
+    /// Returns where the note ends, or nil when there is no room for it.
+    private mutating func putTriplet(part: Int, at absolute: Int, pitches: [NotePitch], ticks t: Int, tie: Bool,
+                                     marks: ScoreMarks, dynamic: ScoreDynamic?, extend: Bool) -> Int? {
+        if extend {
+            while locate(absolute).measure >= measureCount && measureCount < Score.maxMeasures { addMeasures(1) }
+        }
+        let (m, tick) = locate(absolute)
+        guard m < measureCount else { return nil }
+        let base = measureStart(m)
+
+        // A triplet that is already there keeps its slots.
+        for group in ScoreDuration.tripletGroups(in: parts[part].measures[m].events)
+        where ScoreDuration.tripletSpans.contains(group.span) && tick >= group.start && tick < group.start + group.span {
+            let unit = min(t, group.span / 3)
+            guard unit > 0 else { return nil }
+            let slot = group.start + (tick - group.start) / unit * unit
+            guard slot + t <= group.start + group.span else { return nil }
+            overwrite(part: part, measure: m, at: slot, length: t, pitches: pitches, tie: tie, marks: marks,
+                      dynamic: dynamic, insideTriplet: true)
+            cleanTies(part: part, before: base + slot)
+            return base + slot + t
+        }
+
+        // A new one takes three slots. It lines up with the beats when the note falls on one of its slots, and
+        // otherwise starts on the nearest plain grid line before the note.
+        let span = 3 * t
+        let grain = min(span, ScoreTicks.quarter)
+        let offset = restOffset(m)
+        let bar = tick + offset
+        var found: Int?
+        for k in 0..<3 where found == nil {
+            let candidate = bar - k * t
+            if candidate - offset >= 0 && candidate % grain == 0 { found = candidate - offset }
+        }
+        for k in 0..<3 where found == nil {
+            let candidate = tick - k * t
+            if candidate >= 0 && candidate % ScoreTicks.smallest == 0 { found = candidate }
+        }
+        guard let frame = found, frame + span <= capacity(ofMeasure: m) else { return nil }
+
+        overwrite(part: part, measure: m, at: frame, length: span, pitches: [], tie: false, marks: [], dynamic: nil)
+        var before: [ScoreEvent] = []
+        var after: [ScoreEvent] = []
+        var position = 0
+        for event in parts[part].measures[m].events {
+            let s = position
+            let f = position + event.ticks
+            position = f
+            if f <= frame {
+                before.append(event)
+            } else if s >= frame + span {
+                after.append(event)
+            } else {
+                if s < frame { before.append(.rest(frame - s)) }
+                if f > frame + span { after.append(.rest(f - (frame + span))) }
+            }
+        }
+        let index = (tick - frame) / t
+        var inside: [ScoreEvent] = []
+        for k in 0..<3 {
+            if k == index && !pitches.isEmpty {
+                inside.append(ScoreEvent(ticks: t, pitches: pitches, tie: tie, marks: marks, dynamic: dynamic))
+            } else {
+                inside.append(.rest(t))
+            }
+        }
+        parts[part].measures[m] = ScoreMeasure(events: before + inside + after)
+        normalizeMeasure(part: part, measure: m)
+        cleanTies(part: part, before: base + tick)
+        return base + tick + t
+    }
+
+    /// Where a plain note or rest goes when the cursor is at `absolute`. The cursor can sit inside a triplet, or
+    /// between plain grid lines after triplet notes, and a plain note has to start where the triplet ends.
+    public func settledPosition(part: Int, at absolute: Int) -> Int {
+        guard parts.indices.contains(part), absolute >= 0 else { return absolute }
+        let (m, tick) = locate(absolute)
+        guard m < measureCount else { return absolute }
+        for group in ScoreDuration.tripletGroups(in: parts[part].measures[m].events)
+        where tick > group.start && tick < group.start + group.span {
+            return measureStart(m) + group.start + group.span
+        }
+        if tick % ScoreTicks.smallest != 0 {
+            let offset = restOffset(m)
+            let grain = ScoreDuration.tripletGrain(at: tick + offset)
+            let next = ((tick + offset) / grain + 1) * grain - offset
+            return measureStart(m) + min(next, capacity(ofMeasure: m))
+        }
+        return absolute
+    }
+
     /// Turns [start, end) into rests.
     public mutating func clear(part: Int, from start: Int, to end: Int) {
         guard end > start else { return }
-        put(part: part, at: start, pitches: [], ticks: end - start, extend: false)
+        put(part: part, at: start, pitches: [], ticks: end - start, extend: false, literal: true)
+        normalizeSpans()
     }
 
     /// A tie only stays when the next event is a note with the same pitches. With `before`, only the event that
@@ -321,9 +487,11 @@ extension Score {
     public mutating func paste(_ clip: [ScoreEvent], part: Int, at absolute: Int) -> Int {
         var position = absolute
         for event in clip {
-            position = put(part: part, at: position, pitches: event.pitches, ticks: event.ticks, tie: event.tie,
-                           marks: event.marks, dynamic: event.dynamic)
+            let end = put(part: part, at: position, pitches: event.pitches, ticks: event.ticks, tie: event.tie,
+                          marks: event.marks, dynamic: event.dynamic, strict: false)
+            position = end > position ? end : position + event.ticks
         }
+        normalizeSpans()
         return position
     }
 
@@ -349,6 +517,7 @@ extension Score {
         if index == 0 && pickup > 0 { pickup = 0 }
         for p in parts.indices { parts[p].measures.remove(at: index) }
         for p in parts.indices { cleanTies(part: p) }
+        normalizeSpans()
     }
 
     /// Drops empty measures from the end, keeping at least `minimum`.
@@ -371,6 +540,7 @@ extension Score {
                 if let last = merged.last, last.event.tie, last.end == item.start, last.event.pitches == item.event.pitches {
                     merged[merged.count - 1].event.ticks += item.event.ticks
                     merged[merged.count - 1].event.tie = item.event.tie
+                    merged[merged.count - 1].event.marks.formUnion(item.event.marks.intersection([.slurEnd, .hairpinEnd]))
                 } else {
                     merged.append(item)
                 }
@@ -386,9 +556,10 @@ extension Score {
         for (p, items) in kept.enumerated() {
             for item in items {
                 put(part: p, at: item.start, pitches: item.event.pitches, ticks: item.event.ticks, tie: item.event.tie,
-                    marks: item.event.marks, dynamic: item.event.dynamic)
+                    marks: item.event.marks, dynamic: item.event.dynamic, strict: false)
             }
         }
+        normalizeSpans()
     }
 
     /// Changes the key signature. With `transposing` the notes move to the new key; otherwise they stay as they are.

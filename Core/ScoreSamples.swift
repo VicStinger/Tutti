@@ -2,8 +2,10 @@ import Foundation
 
 /// A compact way to write music down: "E4:q E4 F4 G4 | G4:h r:q C4+E4+G4:q".
 /// A note is a letter, any ♯ (#) or ♭ (b), and an octave. `+` joins a chord and `r` is a rest. After a colon come
-/// the value (w h q e s t x for whole to 64th) and dots. A value stays until another is given. `~` ties to the next
-/// note, `'` marks staccato, `^` an accent, `-` a tenuto and `@mf` sets the dynamic of the next note.
+/// the value (w h q e s t x for whole to 64th), then dots, or a 3 for a triplet (e3 is an eighth-note triplet). A
+/// value stays until another is given. `~` ties to the next note and `@mf` sets the dynamic of the next note. Marks
+/// follow the note: `'` staccato, `"` staccatissimo, `^` accent, `-` tenuto, `*` trill, `,` breath mark, `<` and `>`
+/// begin a crescendo or a diminuendo, `/` ends it, and `(` and `)` begin and end a slur.
 public enum ScoreNotation {
     public static func events(_ text: String) -> [ScoreEvent] {
         var out: [ScoreEvent] = []
@@ -23,10 +25,18 @@ public enum ScoreNotation {
                 token.removeLast()
             }
             var marks: ScoreMarks = []
-            while let last = token.last, "'^-".contains(last) {
+            while let last = token.last, "'\"^-*,<>/()".contains(last) {
                 switch last {
                 case "'": marks.insert(.staccato)
+                case "\"": marks.insert(.staccatissimo)
                 case "^": marks.insert(.accent)
+                case "*": marks.insert(.trill)
+                case ",": marks.insert(.breath)
+                case "<": marks.insert(.crescendo)
+                case ">": marks.insert(.diminuendo)
+                case "/": marks.insert(.hairpinEnd)
+                case "(": marks.insert(.slurStart)
+                case ")": marks.insert(.slurEnd)
                 default: marks.insert(.tenuto)
                 }
                 token.removeLast()
@@ -63,6 +73,7 @@ public enum ScoreNotation {
         case "x": value = 30
         default: return fallback
         }
+        if text.dropFirst().first == "3" { return ScoreDuration.tripletLength(of: value) ?? value }
         var result = value
         var add = value / 2
         for ch in text.dropFirst() where ch == "." {
@@ -114,6 +125,7 @@ public enum ScoreSamples {
         ScoreTemplate(id: "frere", title: "Frère Jacques", detail: "A round for two parts", make: { frereJacques() }),
         ScoreTemplate(id: "jingle", title: "Jingle Bells", detail: "The chorus, in G major", make: { jingleBells() }),
         ScoreTemplate(id: "scale", title: "Concert B♭ scale", detail: "A warm-up for the whole band", make: { concertScale() }),
+        ScoreTemplate(id: "expression", title: "Expression study", detail: "Triplets, slurs, hairpins and articulations", make: { expressionStudy() }),
     ]
 
     public static func blank() -> Score {
@@ -161,6 +173,18 @@ public enum ScoreSamples {
         """)
         score.changeKey(to: ScoreKey(fifths: 1), transposing: true)
         score.transpose(part: 0, from: 0, to: score.totalTicks, semitones: 12)
+        return score
+    }
+
+    /// A short piece that uses what the editor can mark: triplets, slurs, hairpins, dynamics and articulations.
+    public static func expressionStudy() -> Score {
+        var score = Score.blank(title: "Expression study", key: ScoreKey(fifths: 0), time: ScoreTime(4, 4), tempo: 96, measures: 8)
+        score.parts[0].name = "Melody"
+        score.parts[0].sound = .clarinet
+        score.append(notation: """
+        @p C4:q( E4 G4 E4) | E4:q< G4 C5 E5/ | @f G5:h^ E5:q' C5:q' | E5:e3 D5 C5 B4:e3 C5 D5 E5:q G5 |
+        @mf C5:q> B4 A4 G4/ | @sfz A4:h @p G4:q\" F4:q\" | G4:q3 A4 B4 C5:h*, | @mf E4:q( D4 C4:h)
+        """)
         return score
     }
 

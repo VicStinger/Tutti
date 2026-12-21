@@ -274,6 +274,24 @@ public struct ScoreMarks: OptionSet, Hashable, Codable, Sendable {
     public static let tenuto = ScoreMarks(rawValue: 4)
     public static let marcato = ScoreMarks(rawValue: 8)
     public static let fermata = ScoreMarks(rawValue: 16)
+    public static let staccatissimo = ScoreMarks(rawValue: 32)
+    public static let trill = ScoreMarks(rawValue: 64)
+    public static let breath = ScoreMarks(rawValue: 128)
+
+    // The marks that join notes: a hairpin begins on the note that carries `crescendo` or `diminuendo` and ends on
+    // the one that carries `hairpinEnd`; a slur runs from a `slurStart` to a `slurEnd`.
+    public static let crescendo = ScoreMarks(rawValue: 256)
+    public static let diminuendo = ScoreMarks(rawValue: 512)
+    public static let hairpinEnd = ScoreMarks(rawValue: 1024)
+    public static let slurStart = ScoreMarks(rawValue: 2048)
+    public static let slurEnd = ScoreMarks(rawValue: 4096)
+
+    /// The marks that sit on a single note.
+    public static let articulations: ScoreMarks = [.staccato, .staccatissimo, .tenuto, .accent, .marcato, .fermata, .trill, .breath]
+    /// The marks that tie several notes together.
+    public static let spans: ScoreMarks = [.crescendo, .diminuendo, .hairpinEnd, .slurStart, .slurEnd]
+    public static let hairpins: ScoreMarks = [.crescendo, .diminuendo, .hairpinEnd]
+    public static let slurs: ScoreMarks = [.slurStart, .slurEnd]
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -288,6 +306,13 @@ public struct ScoreMarks: OptionSet, Hashable, Codable, Sendable {
 
 public enum ScoreDynamic: Int, Codable, CaseIterable, Sendable {
     case ppp, pp, p, mp, mf, f, ff, fff
+    /// A sudden accent. It is loud for the one note and does not change the level that follows.
+    case sfz
+
+    /// The marks that set a level, which stay until the next one.
+    public static let levels: [ScoreDynamic] = [.ppp, .pp, .p, .mp, .mf, .f, .ff, .fff]
+
+    public var isLevel: Bool { self != .sfz }
 
     public var name: String {
         switch self {
@@ -299,6 +324,7 @@ public enum ScoreDynamic: Int, Codable, CaseIterable, Sendable {
         case .f: return "f"
         case .ff: return "ff"
         case .fff: return "fff"
+        case .sfz: return "sfz"
         }
     }
 
@@ -312,12 +338,13 @@ public enum ScoreDynamic: Int, Codable, CaseIterable, Sendable {
         case .f: return 94
         case .ff: return 110
         case .fff: return 122
+        case .sfz: return 120
         }
     }
 
-    /// The closest dynamic to a MIDI velocity.
+    /// The closest level to a MIDI velocity.
     public static func nearest(velocity: Int) -> ScoreDynamic {
-        allCases.min { abs($0.velocity - velocity) < abs($1.velocity - velocity) } ?? .mf
+        levels.min { abs($0.velocity - velocity) < abs($1.velocity - velocity) } ?? .mf
     }
 }
 
@@ -327,32 +354,82 @@ public enum ScoreDuration {
     /// Whole note down to 64th, in ticks.
     public static let standard = [1920, 960, 480, 240, 120, 60, 30]
 
-    /// The value and number of dots when `ticks` is a single plain or dotted note.
+    /// Triplet lengths, longest first: two thirds of a half, quarter, eighth, 16th and 32nd note. Three of them
+    /// fill the time of two plain notes of that value.
+    public static let tripletLengths = [640, 320, 160, 80, 40]
+
+    /// The note value a triplet length is written as: 160 ticks is an eighth-note triplet, which reads as 240.
+    public static func tripletValue(_ ticks: Int) -> Int? {
+        switch ticks {
+        case 640: return 960
+        case 320: return 480
+        case 160: return 240
+        case 80: return 120
+        case 40: return 60
+        default: return nil
+        }
+    }
+
+    /// How long a triplet note written as `value` lasts, or nil when there is no triplet of that value.
+    public static func tripletLength(of value: Int) -> Int? {
+        switch value {
+        case 960: return 640
+        case 480: return 320
+        case 240: return 160
+        case 120: return 80
+        case 60: return 40
+        default: return nil
+        }
+    }
+
+    public static func isTriplet(_ ticks: Int) -> Bool { tripletValue(ticks) != nil }
+
+    /// The value and number of dots when `ticks` is a single plain, dotted or triplet note. A triplet is
+    /// given the value it is written as, with no dots.
     public static func valueAndDots(_ ticks: Int) -> (value: Int, dots: Int)? {
         for value in standard {
             if ticks == value { return (value, 0) }
             if value >= 60 && ticks == value * 3 / 2 { return (value, 1) }
             if value >= 120 && ticks == value * 7 / 4 { return (value, 2) }
         }
+        if let written = tripletValue(ticks) { return (written, 0) }
         return nil
     }
 
-    /// Plain or dotted note values that add up to `ticks`, longest first.
+    /// Plain, dotted or triplet note values that add up to `ticks`, longest first. A length that is a whole number
+    /// of the smallest plain notes is written with plain and dotted ones, any other length with triplet ones, and
+    /// what cannot be written exactly comes last as it is.
     public static func decompose(_ ticks: Int) -> [Int] {
+        if isTriplet(ticks) { return [ticks] }
+        if ticks % ScoreTicks.smallest != 0 { return tripletRests(from: 0, to: ticks) }
+        return plainPieces(ticks)
+    }
+
+    /// Plain and dotted note lengths, longest first.
+    private static let plainLengths: [Int] = {
         var allowed: [Int] = []
         for value in standard {
             if value >= 60 { allowed.append(value * 3 / 2) }
             allowed.append(value)
         }
-        allowed = Array(Set(allowed)).sorted(by: >)
+        return Array(Set(allowed)).sorted(by: >)
+    }()
+
+    /// Plain and dotted notes that add up to a whole number of the smallest notes.
+    private static func plainPieces(_ ticks: Int) -> [Int] {
         var left = ticks
         var out: [Int] = []
         while left >= ScoreTicks.smallest {
-            guard let next = allowed.first(where: { $0 <= left }) else { break }
+            guard let next = plainLengths.first(where: { $0 <= left }) else { break }
             out.append(next)
             left -= next
         }
         return out
+    }
+
+    /// Whether a piece of `ticks` can be written, as plain notes or as triplet ones.
+    public static func isWritable(_ ticks: Int) -> Bool {
+        ticks > 0 && (ticks % ScoreTicks.smallest == 0 || ticks % 40 == 0)
     }
 
     public static func name(of value: Int) -> String {
@@ -368,8 +445,66 @@ public enum ScoreDuration {
         }
     }
 
-    /// Rest sizes that cover [a, b) of a measure, aligned to its beats. `a` and `b` count from the start of a full bar.
+    /// Rest sizes that cover [start, end) of a measure, aligned to its beats. `start` and `end` count from the start
+    /// of a full bar. A gap that begins or ends inside a triplet is filled with triplet rests up to the edge of that
+    /// triplet, and the rest of it with plain ones.
     public static func restFill(from start: Int, to end: Int, time: ScoreTime) -> [Int] {
+        guard end > start else { return [] }
+        var a = start
+        var b = end
+        var head: [Int] = []
+        var tail: [Int] = []
+        if a % ScoreTicks.smallest != 0 {
+            let grain = tripletGrain(at: a)
+            let stop = min(b, (a / grain + 1) * grain)
+            head = tripletRests(from: a, to: stop)
+            a = stop
+        }
+        if a < b && b % ScoreTicks.smallest != 0 {
+            let grain = tripletGrain(at: b)
+            let from = max(a, b / grain * grain)
+            tail = tripletRests(from: from, to: b)
+            b = from
+        }
+        let middle = a < b ? plainRestFill(from: a, to: b, time: time) : []
+        return head + middle + tail
+    }
+
+    /// How big the frame of a triplet is when a triplet note begins at `position`: three eighth-note triplets fill a
+    /// beat, three 16th-note triplets half of one, three 32nd-note triplets a quarter of one.
+    static func tripletGrain(at position: Int) -> Int {
+        if position % 160 == 0 { return 480 }
+        if position % 80 == 0 { return 240 }
+        return 120
+    }
+
+    /// Triplet lengths that cover [start, end), longest first. A stretch that is not a whole number of the shortest
+    /// triplet is made of triplet lengths and plain 64th-note ones when it can be, and what cannot be filled
+    /// exactly comes back as it is.
+    static func tripletRests(from start: Int, to end: Int) -> [Int] {
+        let n = end - start
+        guard n > 0 else { return [] }
+        var triplets = n
+        var plain = 0
+        if n % 40 != 0 {
+            var b = n / 40
+            while b >= 0 && (n - 40 * b) % ScoreTicks.smallest != 0 { b -= 1 }
+            guard b >= 0 else { return [n] }
+            triplets = 40 * b
+            plain = n - triplets
+        }
+        var out: [Int] = []
+        var left = triplets
+        while left > 0 {
+            guard let size = tripletLengths.first(where: { $0 <= left }) else { break }
+            out.append(size)
+            left -= size
+        }
+        if plain > 0 { out += plainPieces(plain) }
+        return out
+    }
+
+    private static func plainRestFill(from start: Int, to end: Int, time: ScoreTime) -> [Int] {
         let groups = time.groups
         var starts: [Int] = []
         var acc = 0
@@ -412,6 +547,77 @@ public enum ScoreDuration {
             a += size
         }
         return out
+    }
+
+    // MARK: Triplet groups
+
+    /// How long a group of three triplet notes can last, shortest first: a beat divided in three is the commonest,
+    /// and a half note or a whole note divided in three are the broadest.
+    public static let tripletSpans = [120, 240, 480, 960, 1920]
+
+    /// The triplet notes and rests that are bracketed together on the page.
+    public struct TripletGroup: Hashable, Sendable {
+        /// The positions of its first and last event in the run of events it was found in.
+        public var first: Int
+        public var last: Int
+        /// Where it begins, counted from the start of that run, and how long it lasts.
+        public var start: Int
+        public var span: Int
+
+        public init(first: Int, last: Int, start: Int, span: Int) {
+            self.first = first
+            self.last = last
+            self.start = start
+            self.span = span
+        }
+    }
+
+    /// Cuts every run of triplet events in `events` into groups. A group is the shortest stretch that adds up to a
+    /// whole triplet, which holds three slots of the same length: an eighth-note triplet is three events of 160, or
+    /// a note of 320 and a note of 160.
+    public static func tripletGroups(in events: [ScoreEvent]) -> [TripletGroup] {
+        var groups: [TripletGroup] = []
+        var tick = 0
+        var i = 0
+        while i < events.count {
+            if !isTriplet(events[i].ticks) {
+                tick += events[i].ticks
+                i += 1
+                continue
+            }
+            var runEnd = i
+            while runEnd < events.count && isTriplet(events[runEnd].ticks) { runEnd += 1 }
+            var from = i
+            var at = tick
+            while from < runEnd {
+                var lastEvent = runEnd - 1
+                var span = 0
+                var found = false
+                for size in tripletSpans where !found {
+                    var sum = 0
+                    var k = from
+                    while k < runEnd && sum < size {
+                        sum += events[k].ticks
+                        k += 1
+                    }
+                    if sum == size {
+                        lastEvent = k - 1
+                        span = size
+                        found = true
+                    }
+                }
+                if !found {
+                    span = 0
+                    for k in from...lastEvent { span += events[k].ticks }
+                }
+                groups.append(TripletGroup(first: from, last: lastEvent, start: at, span: span))
+                at += span
+                from = lastEvent + 1
+            }
+            tick = at
+            i = runEnd
+        }
+        return groups
     }
 }
 

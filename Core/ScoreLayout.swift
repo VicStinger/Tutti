@@ -47,6 +47,11 @@ public enum ScoreGlyph {
     public static let marcatoBelow: UInt16 = 0xE4AD
     public static let fermataAbove: UInt16 = 0xE4C0
     public static let fermataBelow: UInt16 = 0xE4C1
+    public static let staccatissimoAbove: UInt16 = 0xE4A8
+    public static let staccatissimoBelow: UInt16 = 0xE4A9
+    public static let trill: UInt16 = 0xE566
+    public static let breath: UInt16 = 0xE4CE
+    public static let tuplet3: UInt16 = 0xE883
     public static let quarterNote: UInt16 = 0xECA5
 
     /// The glyph for a dynamic marking.
@@ -60,6 +65,7 @@ public enum ScoreGlyph {
         case .f: return 0xE522
         case .ff: return 0xE52F
         case .fff: return 0xE530
+        case .sfz: return 0xE539
         }
     }
 
@@ -70,7 +76,7 @@ public enum ScoreGlyph {
                                flat, natural, sharp, doubleSharp, doubleFlat, gClef, fClef, cClef, common, cut,
                                bracketTop, bracketBottom, accentAbove, accentBelow, staccatoAbove, staccatoBelow,
                                tenutoAbove, tenutoBelow, marcatoAbove, marcatoBelow, fermataAbove, fermataBelow,
-                               quarterNote]
+                               staccatissimoAbove, staccatissimoBelow, trill, breath, tuplet3, quarterNote]
         codes += (0...9).map { digit0 + UInt16($0) }
         codes += ScoreDynamic.allCases.map { dynamic($0) }
         return codes
@@ -362,6 +368,28 @@ struct ScoreEngraver {
         var heads: [HeadPlace]
         var stem: StemDir
         var tieNext: Slot?
+        /// The far end of the stem, when it has one.
+        var tip: Double?
+    }
+
+    /// How far the drawing of one event reaches up and down, for what is hung around it.
+    struct Reach {
+        var x0: Double
+        var x1: Double
+        var top: Double
+        var bottom: Double
+        var stem: StemDir
+        var rest: Bool
+    }
+
+    /// The part of a hairpin that sits in one system. `open1` and `open2` say how wide it is at either end, from 0
+    /// (a point) to 1 (all the way open).
+    struct HairpinSegment {
+        var x1: Double
+        var x2: Double
+        var open1: Double
+        var open2: Double
+        var need: Double
     }
 
     struct Extents {
@@ -415,6 +443,10 @@ struct ScoreEngraver {
         case ScoreGlyph.tenutoAbove, ScoreGlyph.tenutoBelow: return 1.352
         case ScoreGlyph.marcatoAbove, ScoreGlyph.marcatoBelow: return 0.94
         case ScoreGlyph.fermataAbove, ScoreGlyph.fermataBelow: return 2.42
+        case ScoreGlyph.staccatissimoAbove, ScoreGlyph.staccatissimoBelow: return 0.356
+        case ScoreGlyph.trill: return 2.084
+        case ScoreGlyph.breath: return 0.612
+        case ScoreGlyph.tuplet3: return 1.184
         default: return 1.0
         }
     }
@@ -426,6 +458,10 @@ struct ScoreEngraver {
         case ScoreGlyph.tenutoAbove, ScoreGlyph.tenutoBelow: return 0.192
         case ScoreGlyph.marcatoAbove, ScoreGlyph.marcatoBelow: return 1.01
         case ScoreGlyph.fermataAbove, ScoreGlyph.fermataBelow: return 1.32
+        case ScoreGlyph.staccatissimoAbove, ScoreGlyph.staccatissimoBelow: return 1.16
+        case ScoreGlyph.trill: return 1.6
+        case ScoreGlyph.breath: return 1.0
+        case ScoreGlyph.tuplet3: return 1.5
         default: return 1.0
         }
     }
@@ -441,6 +477,7 @@ struct ScoreEngraver {
         case .f: return (-0.56, 1.46)
         case .ff: return (-0.54, 2.44)
         case .fff: return (-0.62, 3.32)
+        case .sfz: return (0.0, 2.932)
         }
     }
 
@@ -633,6 +670,7 @@ struct ScoreEngraver {
                     }
                 }
                 pr.right = rightEdge + (pr.dots > 0 ? 0.4 + 0.45 * Double(pr.dots) : 0)
+                if e.marks.contains(.breath) { pr.right += 0.9 }
                 pr.left = -leftEdge
                 let accidentals = pr.heads.indices.filter { pr.heads[$0].acc != nil }
                 if !accidentals.isEmpty {
@@ -788,6 +826,7 @@ struct ScoreEngraver {
     func layout(width: Double) -> [ScoreSystem] {
         let nparts = score.parts.count
         let count = score.measureCount
+        let spans: [[ScoreSpan]] = (0..<nparts).map { score.spans(part: $0) }
         var layouts: [MeasureLayout] = []
         for m in 0..<count {
             let all: [[Prep]] = (0..<nparts).map { prepare(part: $0, measure: m) }
@@ -823,7 +862,7 @@ struct ScoreEngraver {
                 if lastSystem { factor = min(factor, 1.15) }
             }
             systems.append(build(layouts, chosen: chosen, index: systemIndex, headerWidth: hw, factor: factor, last: lastSystem,
-                                 withTime: showTime && systemIndex == 0))
+                                 withTime: showTime && systemIndex == 0, spans: spans))
             m = j
             systemIndex += 1
         }
@@ -836,7 +875,7 @@ struct ScoreEngraver {
     }
 
     func build(_ layouts: [MeasureLayout], chosen: [Int], index: Int, headerWidth: Double, factor: Double, last: Bool,
-               withTime: Bool) -> ScoreSystem {
+               withTime: Bool, spans: [[ScoreSpan]]) -> ScoreSystem {
         let nparts = score.parts.count
         var itemsByPart: [[ScoreItem]] = Array(repeating: [], count: nparts)
         var shared: [ScoreItem] = []
@@ -924,13 +963,37 @@ struct ScoreEngraver {
             }
         }
 
-        // Dynamics sit on one line under each staff.
-        for p in 0..<nparts where !ext.dynamics[p].isEmpty {
+        // Slurs.
+        let rightEdge = boxes.last?.x1 ?? x
+        for p in 0..<nparts {
+            placeSlurs(part: p, spans: spans[p], chosen: chosen, headerWidth: headerWidth, rightEdge: rightEdge,
+                       placed: placed, events: events, items: &itemsByPart[p], ext: &ext)
+        }
+
+        // Dynamics and hairpins sit on one line under each staff.
+        var hairpins: [[HairpinSegment]] = []
+        for p in 0..<nparts {
+            let segments = hairpinSegments(part: p, spans: spans[p], chosen: chosen, headerWidth: headerWidth,
+                                           rightEdge: rightEdge, placed: placed, events: events, dynamics: ext.dynamics[p])
+            for segment in segments { ext.dynamicNeed[p] = max(ext.dynamicNeed[p], segment.need) }
+            hairpins.append(segments)
+        }
+        for p in 0..<nparts where !ext.dynamics[p].isEmpty || !hairpins[p].isEmpty {
             let base = max(7.4, ext.dynamicNeed[p])
             for entry in ext.dynamics[p] {
                 let box = ScoreEngraver.dynamicExtent(entry.dynamic)
                 itemsByPart[p].append(ScoreItem(.glyph, x: entry.x - (box.x0 + box.x1) / 2, y: base,
                                                 code: ScoreGlyph.dynamic(entry.dynamic), role: .note, ref: entry.ref))
+            }
+            let centre = base - 0.55
+            for segment in hairpins[p] {
+                let widest = min(0.75, 0.42 + 0.02 * (segment.x2 - segment.x1))
+                let h1 = widest * segment.open1
+                let h2 = widest * segment.open2
+                itemsByPart[p].append(ScoreItem(.line, x: segment.x1, y: centre - h1, x2: segment.x2, y2: centre - h2,
+                                                thick: 0.14, role: .ink))
+                itemsByPart[p].append(ScoreItem(.line, x: segment.x1, y: centre + h1, x2: segment.x2, y2: centre + h2,
+                                                thick: 0.14, role: .ink))
             }
             ext.below[p] = max(ext.below[p], base + 0.8 - 4)
         }
@@ -1054,10 +1117,15 @@ struct ScoreEngraver {
 
         for (p, preps) in ml.preps.enumerated() {
             var beamOf: [Int: BeamPlan] = [:]
-            for group in ml.beams[p] {
+            var beamID: [Int: Int] = [:]
+            var reach: [Int: Reach] = [:]
+            for (gi, group) in ml.beams[p].enumerated() {
                 let members = group.map { preps[$0] }
                 let plan = planBeam(members, columnX: columnX, clef: score.parts[p].clef)
-                for i in group { beamOf[i] = plan }
+                for i in group {
+                    beamOf[i] = plan
+                    beamID[i] = gi
+                }
                 for poly in plan.polys {
                     itemsByPart[p].append(ScoreItem(.beam, x: poly.x, y: poly.y, x2: poly.x2, y2: poly.y2, thick: poly.thick, role: .note))
                 }
@@ -1082,6 +1150,7 @@ struct ScoreEngraver {
                         itemsByPart[p].append(ScoreItem(.glyph, x: rx + rw + 0.4, y: dotY, code: ScoreGlyph.dot, role: .note, ref: ref))
                     }
                     events.append(ScoreEventBox(ref: ref, start: start, ticks: e.ticks, x: rx, x2: rx + rw, y0: 0, y1: 4, isRest: true))
+                    reach[pi] = Reach(x0: rx, x1: rx + rw, top: 0.6, bottom: 3.4, stem: .none, rest: true)
                     continue
                 }
                 let hw = pr.hw
@@ -1163,31 +1232,49 @@ struct ScoreEngraver {
                 }
                 ext.above[p] = max(ext.above[p], -topY + 1.2)
                 ext.below[p] = max(ext.below[p], bottomY - 4 + 1.2)
-                placeMarks(&itemsByPart[p], &ext, part: p, pr: pr, x: x, hw: hw, direction: direction, topY: topY, bottomY: bottomY, tip: tip)
+                let marked = placeMarks(&itemsByPart[p], &ext, part: p, pr: pr, x: x, hw: hw, direction: direction,
+                                        topY: topY, bottomY: bottomY, tip: tip, beamed: beamOf[pi] != nil)
+                var reachTop = min(topY, marked.top)
+                var reachBottom = max(bottomY, marked.bottom)
+                if let tip {
+                    if direction == .up { reachTop = min(reachTop, tip) }
+                    if direction == .down { reachBottom = max(reachBottom, tip) }
+                }
+                reach[pi] = Reach(x0: x, x1: x + hw, top: reachTop, bottom: reachBottom, stem: direction, rest: false)
                 if let dynamic = e.dynamic {
                     var need = bottomY + 3.0
                     if direction == .down, let tip { need = max(need, tip + 1.6) }
                     ext.dynamicNeed[p] = max(ext.dynamicNeed[p], need)
                     ext.dynamics[p].append((x: x + hw / 2, dynamic: dynamic, ref: ref))
                 }
-                placed[ref] = Placed(heads: headPlaces, stem: direction, tieNext: pr.tieNext)
+                placed[ref] = Placed(heads: headPlaces, stem: direction, tieNext: pr.tieNext, tip: tip)
                 events.append(ScoreEventBox(ref: ref, start: start, ticks: e.ticks, x: x - pr.left, x2: x + pr.right,
                                             y0: topY - 1.0, y1: bottomY + 1.0, isRest: false))
             }
+            placeTriplets(&itemsByPart[p], &ext, part: p, preps: preps, reach: reach, beamOf: beamOf, beamID: beamID)
         }
     }
 
+    /// Articulations sit on the side of the note away from the stem; fermatas, trills and breath marks go above the
+    /// staff. Returns how far up and down everything reaches, counting the note.
+    @discardableResult
     func placeMarks(_ items: inout [ScoreItem], _ ext: inout Extents, part p: Int, pr: Prep, x: Double, hw: Double,
-                    direction: StemDir, topY: Double, bottomY: Double, tip: Double?) {
+                    direction: StemDir, topY: Double, bottomY: Double, tip: Double?, beamed: Bool) -> (top: Double, bottom: Double) {
         let e = pr.event
-        guard !e.marks.isEmpty else { return }
+        var reachTop = topY
+        var reachBottom = bottomY
+        guard !e.marks.intersection(.articulations).isEmpty else { return (reachTop, reachBottom) }
         let ref = ScoreRef(part: p, measure: pr.measure, index: pr.index)
         var below = direction == .up
         if direction == .none { below = (topY + bottomY) / 2 >= 2.0 }
         let cx = x + hw / 2
         var cursor = below ? bottomY + 1.0 : topY - 1.0
         var order: [UInt16] = []
-        if e.marks.contains(.staccato) { order.append(below ? ScoreGlyph.staccatoBelow : ScoreGlyph.staccatoAbove) }
+        if e.marks.contains(.staccatissimo) {
+            order.append(below ? ScoreGlyph.staccatissimoBelow : ScoreGlyph.staccatissimoAbove)
+        } else if e.marks.contains(.staccato) {
+            order.append(below ? ScoreGlyph.staccatoBelow : ScoreGlyph.staccatoAbove)
+        }
         if e.marks.contains(.tenuto) { order.append(below ? ScoreGlyph.tenutoBelow : ScoreGlyph.tenutoAbove) }
         if e.marks.contains(.accent) { order.append(below ? ScoreGlyph.accentBelow : ScoreGlyph.accentAbove) }
         if e.marks.contains(.marcato) { order.append(below ? ScoreGlyph.marcatoBelow : ScoreGlyph.marcatoAbove) }
@@ -1201,19 +1288,272 @@ struct ScoreEngraver {
                 originY = yc - h / 2
                 cursor = yc + h / 2 + 0.55
                 ext.below[p] = max(ext.below[p], yc + h / 2 - 4 + 0.4)
+                reachBottom = max(reachBottom, yc + h / 2)
             } else {
                 originY = yc + h / 2
                 cursor = yc - h / 2 - 0.55
                 ext.above[p] = max(ext.above[p], -(yc - h / 2) + 0.4)
+                reachTop = min(reachTop, yc - h / 2)
             }
             items.append(ScoreItem(.glyph, x: cx - w / 2, y: originY, code: code, role: .note, ref: ref))
         }
-        if e.marks.contains(.fermata) {
-            var yf = min(-1.0, topY - 1.4)
-            if direction == .up, let tip { yf = min(yf, tip - 0.9) }
-            items.append(ScoreItem(.glyph, x: cx - 1.21, y: yf, code: ScoreGlyph.fermataAbove, role: .note, ref: ref))
-            ext.above[p] = max(ext.above[p], -yf + 1.5)
+        // Above the staff: a trill, then a fermata over it.
+        var ceiling = min(-1.0, topY - 1.4)
+        if direction == .up, let tip { ceiling = min(ceiling, tip - 0.9) }
+        if !below && !order.isEmpty { ceiling = min(ceiling, cursor + 0.15) }
+        if e.marks.contains(.trill) {
+            let w = ScoreEngraver.width(of: ScoreGlyph.trill)
+            let h = ScoreEngraver.height(of: ScoreGlyph.trill)
+            items.append(ScoreItem(.glyph, x: cx - w / 2, y: ceiling, code: ScoreGlyph.trill, role: .note, ref: ref))
+            ext.above[p] = max(ext.above[p], -(ceiling - h) + 0.4)
+            reachTop = min(reachTop, ceiling - h)
+            ceiling -= h + 0.4
         }
+        if e.marks.contains(.fermata) {
+            items.append(ScoreItem(.glyph, x: cx - 1.21, y: ceiling, code: ScoreGlyph.fermataAbove, role: .note, ref: ref))
+            ext.above[p] = max(ext.above[p], -ceiling + 1.5)
+            reachTop = min(reachTop, ceiling - 1.4)
+        }
+        if e.marks.contains(.breath) {
+            let flagged = direction == .up && pr.flags > 0 && !beamed
+            let bx = x + hw + (flagged ? 1.4 : 0.35)
+            items.append(ScoreItem(.glyph, x: bx, y: -0.3, code: ScoreGlyph.breath, role: .note, ref: ref))
+            ext.above[p] = max(ext.above[p], 1.7)
+        }
+        return (reachTop, reachBottom)
+    }
+
+    // MARK: Triplets
+
+    /// Draws the 3 of each triplet: alone above or below the beam when all of its notes share one, and otherwise
+    /// with a bracket that has a gap for the number.
+    func placeTriplets(_ items: inout [ScoreItem], _ ext: inout Extents, part p: Int, preps: [Prep], reach: [Int: Reach],
+                       beamOf: [Int: BeamPlan], beamID: [Int: Int]) {
+        let groups = ScoreDuration.tripletGroups(in: preps.map { $0.event })
+        for group in groups {
+            let members = Array(group.first...group.last)
+            guard members.contains(where: { !preps[$0].event.isRest }) else { continue }
+            let reaches: [Reach] = members.compactMap { reach[$0] }
+            guard reaches.count == members.count, let first = reaches.first, let last = reaches.last else { continue }
+            let glyph = ScoreGlyph.tuplet3
+            let gw = ScoreEngraver.width(of: glyph)
+            let leftX = (first.x0 + first.x1) / 2
+            let rightX = (last.x0 + last.x1) / 2
+
+            let allNotes = !members.contains(where: { preps[$0].event.isRest })
+            let ids = Set(members.compactMap { beamID[$0] })
+            if allNotes, ids.count == 1, members.allSatisfy({ beamID[$0] != nil }), let plan = beamOf[group.first] {
+                let cx = (leftX + rightX) / 2
+                let edge = plan.y(at: cx)
+                if plan.dir == .up {
+                    let baseline = edge - 0.6
+                    items.append(ScoreItem(.glyph, x: cx - gw / 2, y: baseline, code: glyph, role: .ink))
+                    ext.above[p] = max(ext.above[p], -(baseline - 1.5) + 0.4)
+                } else {
+                    let baseline = edge + 0.6 + 1.5
+                    items.append(ScoreItem(.glyph, x: cx - gw / 2, y: baseline, code: glyph, role: .ink))
+                    ext.below[p] = max(ext.below[p], baseline - 4 + 0.4)
+                    ext.dynamicNeed[p] = max(ext.dynamicNeed[p], baseline + 1.9)
+                }
+                continue
+            }
+
+            var up = 0
+            var down = 0
+            for r in reaches where !r.rest {
+                if r.stem == .up { up += 1 }
+                if r.stem == .down { down += 1 }
+            }
+            let below = down > up
+            let xa = first.x0 - 0.15
+            let xb = last.x1 + 0.15
+            let line: Double
+            if below {
+                line = max((reaches.map { $0.bottom }.max() ?? 4) + 1.0, 5.0)
+            } else {
+                line = min((reaches.map { $0.top }.min() ?? 0) - 1.0, -1.0)
+            }
+            let hook: Double = below ? -0.7 : 0.7
+            let mid = (xa + xb) / 2
+            let gap = gw + 0.7
+            if xb - xa > gap + 1.2 {
+                items.append(ScoreItem(.line, x: xa, y: line, x2: mid - gap / 2, y2: line, thick: 0.13, role: .ink))
+                items.append(ScoreItem(.line, x: mid + gap / 2, y: line, x2: xb, y2: line, thick: 0.13, role: .ink))
+                items.append(ScoreItem(.line, x: xa, y: line, x2: xa, y2: line + hook, thick: 0.13, role: .ink))
+                items.append(ScoreItem(.line, x: xb, y: line, x2: xb, y2: line + hook, thick: 0.13, role: .ink))
+            }
+            items.append(ScoreItem(.glyph, x: mid - gw / 2, y: line + 0.75, code: glyph, role: .ink))
+            if below {
+                ext.below[p] = max(ext.below[p], line + 0.8 - 4 + 0.4)
+                ext.dynamicNeed[p] = max(ext.dynamicNeed[p], line + 0.8 + 1.9)
+            } else {
+                ext.above[p] = max(ext.above[p], -(line - 0.8) + 0.4)
+            }
+        }
+    }
+
+    // MARK: Slurs and hairpins
+
+    /// The middle of a note, across all of its heads.
+    func headsCenter(_ info: Placed) -> Double {
+        let left = info.heads.map { $0.left }.min() ?? 0
+        let right = info.heads.map { $0.right }.max() ?? 0
+        return (left + right) / 2
+    }
+
+    /// Where a slur meets a note: on the head, on the side the slur is drawn, clear of a stem that points that way.
+    func slurAnchor(_ info: Placed, above: Bool) -> (x: Double, y: Double) {
+        let x = headsCenter(info)
+        if above {
+            var y = (info.heads.map { $0.y }.min() ?? 2) - 0.75
+            if info.stem == .up, let tip = info.tip { y = min(y, tip - 0.4) }
+            return (x, y)
+        }
+        var y = (info.heads.map { $0.y }.max() ?? 2) + 0.75
+        if info.stem == .down, let tip = info.tip { y = max(y, tip + 0.4) }
+        return (x, y)
+    }
+
+    /// Draws the slurs of a part that touch this system. One that goes on into the next system, or comes from the
+    /// one before, is drawn as far as the edge.
+    func placeSlurs(part p: Int, spans: [ScoreSpan], chosen: [Int], headerWidth: Double, rightEdge: Double,
+                    placed: [ScoreRef: Placed], events: [ScoreEventBox], items: inout [ScoreItem], ext: inout Extents) {
+        guard let firstMeasure = chosen.first, let lastMeasure = chosen.last else { return }
+        for span in spans where span.kind == .slur && span.first.measure <= lastMeasure && span.last.measure >= firstMeasure {
+            let startsHere = span.first.measure >= firstMeasure
+            let endsHere = span.last.measure <= lastMeasure
+            let a: Placed? = startsHere ? placed[span.first] : nil
+            let b: Placed? = endsHere ? placed[span.last] : nil
+            if startsHere && a == nil { continue }
+            if endsHere && b == nil { continue }
+
+            // The slur goes on the side of the heads: above, unless most of the stems point up.
+            let inside = events.filter {
+                $0.ref.part == p && !$0.isRest && $0.start >= span.startTick && $0.start <= span.endTick
+            }
+            var up = 0
+            var down = 0
+            for box in inside {
+                let stem: StemDir = placed[box.ref]?.stem ?? StemDir.none
+                if stem == .up { up += 1 }
+                if stem == .down { down += 1 }
+            }
+            let above = !(up > down)
+
+            let xa: Double
+            let ya: Double
+            let xb: Double
+            let yb: Double
+            if let a, let b {
+                let from = slurAnchor(a, above: above)
+                let to = slurAnchor(b, above: above)
+                xa = from.x
+                ya = from.y
+                xb = to.x
+                yb = to.y
+            } else if let a {
+                let from = slurAnchor(a, above: above)
+                xa = from.x
+                ya = from.y
+                xb = rightEdge - 0.4
+                yb = from.y
+            } else if let b {
+                let to = slurAnchor(b, above: above)
+                xa = headerWidth + 0.3
+                ya = to.y
+                xb = to.x
+                yb = to.y
+            } else {
+                continue
+            }
+            guard xb - xa > 1.0 else { continue }
+
+            // Arch over (or under) every note it covers.
+            var bulge = min(1.5, 0.45 + 0.05 * (xb - xa))
+            for box in inside where box.start > span.startTick && box.start < span.endTick {
+                guard let info = placed[box.ref] else { continue }
+                let u = (headsCenter(info) - xa) / (xb - xa)
+                guard u > 0, u < 1 else { continue }
+                let weight = 4 * u * (1 - u)
+                guard weight > 0.12 else { continue }
+                let chord = ya + (yb - ya) * u
+                if above {
+                    var top = info.heads.map { $0.y }.min() ?? 2
+                    if info.stem == .up, let tip = info.tip { top = min(top, tip) }
+                    bulge = max(bulge, (chord - (top - 0.5)) / weight)
+                } else {
+                    var bottom = info.heads.map { $0.y }.max() ?? 2
+                    if info.stem == .down, let tip = info.tip { bottom = max(bottom, tip) }
+                    bulge = max(bulge, ((bottom + 0.5) - chord) / weight)
+                }
+            }
+            bulge = min(bulge, 4.0)
+            let signed: Double = above ? -bulge : bulge
+            items.append(ScoreItem(.curve, x: xa, y: ya, x2: xb, y2: yb, role: .ink, bulge: signed))
+            let peak = (ya + yb) / 2 + signed
+            if above {
+                ext.above[p] = max(ext.above[p], -peak + 0.4)
+            } else {
+                ext.below[p] = max(ext.below[p], peak - 4 + 0.4)
+                ext.dynamicNeed[p] = max(ext.dynamicNeed[p], peak + 1.9)
+            }
+        }
+    }
+
+    /// The hairpins of a part that touch this system, as the stretch of each one that lies in it. They run from
+    /// one note to another, and keep clear of a dynamic written at either end.
+    func hairpinSegments(part p: Int, spans: [ScoreSpan], chosen: [Int], headerWidth: Double, rightEdge: Double,
+                         placed: [ScoreRef: Placed], events: [ScoreEventBox],
+                         dynamics: [(x: Double, dynamic: ScoreDynamic, ref: ScoreRef)]) -> [HairpinSegment] {
+        guard let firstMeasure = chosen.first, let lastMeasure = chosen.last else { return [] }
+        let systemStart = score.measureStart(firstMeasure)
+        let systemEnd = score.measureStart(lastMeasure + 1)
+        let hairpins = spans.filter { $0.isHairpin }
+        var out: [HairpinSegment] = []
+        for span in hairpins where span.first.measure <= lastMeasure && span.last.measure >= firstMeasure {
+            let startsHere = span.first.measure >= firstMeasure
+            let endsHere = span.last.measure <= lastMeasure
+            var x1 = headerWidth + 0.8
+            var x2 = rightEdge - 0.4
+            if startsHere {
+                guard let info = placed[span.first] else { continue }
+                x1 = headsCenter(info)
+                if let entry = dynamics.first(where: { $0.ref == span.first }) {
+                    let box = ScoreEngraver.dynamicExtent(entry.dynamic)
+                    x1 = entry.x + (box.x1 - box.x0) / 2 + 0.5
+                }
+                if hairpins.contains(where: { $0.last == span.first }) { x1 += 0.3 }
+            }
+            if endsHere {
+                guard let info = placed[span.last] else { continue }
+                x2 = headsCenter(info) + 0.2
+                if let entry = dynamics.first(where: { $0.ref == span.last }) {
+                    let box = ScoreEngraver.dynamicExtent(entry.dynamic)
+                    x2 = entry.x - (box.x1 - box.x0) / 2 - 0.5
+                }
+                if hairpins.contains(where: { $0.first == span.last }) { x2 -= 0.3 }
+            }
+            if x2 < x1 + 2.0 { x2 = x1 + 2.0 }
+
+            // How far open it is where the system begins and ends, by how far along it is in time.
+            let total = Double(max(1, span.endTick - span.startTick))
+            let along1: Double = startsHere ? 0 : max(0, min(1, Double(systemStart - span.startTick) / total))
+            let along2: Double = endsHere ? 1 : max(0, min(1, Double(systemEnd - span.startTick) / total))
+            let crescendo = span.kind == .crescendo
+
+            // The line of dynamics has to clear the notes it runs under.
+            var need = 0.0
+            let from = max(span.startTick, systemStart)
+            for box in events where box.ref.part == p && !box.isRest && box.start >= from && box.start <= span.endTick {
+                guard let info = placed[box.ref] else { continue }
+                var value = (info.heads.map { $0.y }.max() ?? 2) + 3.0
+                if info.stem == .down, let tip = info.tip { value = max(value, tip + 1.6) }
+                need = max(need, value)
+            }
+            out.append(HairpinSegment(x1: x1, x2: x2, open1: crescendo ? along1 : 1 - along1,
+                                      open2: crescendo ? along2 : 1 - along2, need: need))
+        }
+        return out
     }
 
     func planBeam(_ group: [Prep], columnX: [Int: Double], clef: Clef) -> BeamPlan {
