@@ -79,7 +79,8 @@ struct ComposeEditor: View {
         .padding(.bottom, 8)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
-        .background(look.deep.opacity(0.72), ignoresSafeAreaEdges: [])
+        // Nearly solid, so the theme's scenery doesn't muddle the keys.
+        .background(look.deep.opacity(0.94), ignoresSafeAreaEdges: [])
         .overlay(alignment: .top) {
             Rectangle()
                 .fill(look.plateStroke)

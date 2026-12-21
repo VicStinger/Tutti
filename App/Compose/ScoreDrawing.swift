@@ -50,7 +50,10 @@ enum ScoreDrawing {
         }
     }
 
-    static func paintPaper(_ context: GraphicsContext, size: CGSize, skin: ScoreSkin, look: Look) {
+    /// `compact` is for the small pictures on the shelf: the frame hugs the edge and leaves out the corner
+    /// pictures, which would cover the notes at that size.
+    static func paintPaper(_ context: GraphicsContext, size: CGSize, skin: ScoreSkin, look: Look,
+                           compact: Bool = false) {
         let corner = corner(for: look)
         let rect = CGRect(origin: .zero, size: size)
         let rule = skin.rule
@@ -65,21 +68,21 @@ enum ScoreDrawing {
             context.stroke(Path(roundedRect: edge, cornerRadius: corner, style: .continuous),
                            with: .color(skin.ink), lineWidth: 1.2)
         case .gilt:
-            let outer = rect.insetBy(dx: 6, dy: 6)
-            let inner = rect.insetBy(dx: 10, dy: 10)
+            let outer = rect.insetBy(dx: compact ? 2.5 : 6, dy: compact ? 2.5 : 6)
+            let inner = rect.insetBy(dx: compact ? 5 : 10, dy: compact ? 5 : 10)
             context.stroke(Path(roundedRect: outer, cornerRadius: max(2, corner - 5), style: .continuous),
                            with: .color(rule), lineWidth: 1.6)
             context.stroke(Path(roundedRect: inner, cornerRadius: max(2, corner - 9), style: .continuous),
                            with: .color(rule.opacity(0.8)), lineWidth: 0.7)
         case .chalk:
-            context.stroke(Sketch.rectangle(rect.insetBy(dx: 7, dy: 7), radius: 8),
+            context.stroke(Sketch.rectangle(rect.insetBy(dx: compact ? 3 : 7, dy: compact ? 3 : 7), radius: 8),
                            with: .color(skin.ink.opacity(0.85)),
                            style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
         case .frame:
-            let edge = rect.insetBy(dx: 7, dy: 7)
+            let edge = rect.insetBy(dx: compact ? 3 : 7, dy: compact ? 3 : 7)
             context.stroke(Path(roundedRect: edge, cornerRadius: max(2, corner - 4), style: .continuous),
                            with: .color(rule), lineWidth: 1)
-            if case .glyph(let glyph) = look.markerKind {
+            if !compact, case .glyph(let glyph) = look.markerKind {
                 let corners: [CGPoint] = [
                     CGPoint(x: 7, y: 7), CGPoint(x: size.width - 7, y: 7),
                     CGPoint(x: 7, y: size.height - 7), CGPoint(x: size.width - 7, y: size.height - 7),
@@ -313,7 +316,7 @@ struct ScoreThumbnail: View {
 
     var body: some View {
         Canvas { context, size in
-            ScoreDrawing.paintPaper(context, size: size, skin: skin, look: look)
+            ScoreDrawing.paintPaper(context, size: size, skin: skin, look: look, compact: true)
             let sp: CGFloat = 2.5
             var trimmed = score
             for p in trimmed.parts.indices {
