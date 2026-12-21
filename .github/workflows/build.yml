@@ -202,7 +202,7 @@ jobs:
           xcrun simctl boot "$udid"
 
       - name: Build the app for the simulator
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           set -o pipefail
           # A Release build: the unoptimised Debug one is far too slow at drawing the scenery on a
