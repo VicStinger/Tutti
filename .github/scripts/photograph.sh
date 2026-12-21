@@ -100,6 +100,10 @@ show hall-compose composetype hall
 show hall-compose-staff composestaff hall
 show hall-compose-edit composeedit hall
 show hall-compose-play composeplay hall
+show hall-compose-triplet composetriplet hall
+show hall-compose-marks composemarks hall
+show hall-compose-dynamics composedynamics hall
+show hall-compose-spans composespans hall
 # The page in every theme.
 for theme in sheet stadium chalk pit school $seasonal; do
   show "$theme-compose" composetype "$theme"
@@ -112,6 +116,12 @@ done
 # The playhead has its own colour.
 for theme in sheet stadium chalk school christmas halloween newyear thanksgiving; do
   show "$theme-compose-play" composeplay "$theme"
+done
+
+# The marks pages on a light theme and two seasonal ones.
+for theme in sheet christmas halloween; do
+  show "$theme-compose-spans" composespans "$theme"
+  show "$theme-compose-marks" composemarks "$theme"
 done
 
 # Then the rest, to look over.

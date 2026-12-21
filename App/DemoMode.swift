@@ -35,7 +35,7 @@ enum DemoFlags {
 
 extension AppModel {
     /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|pickerlate|pickericons|speed|
-    /// speedsheet|credits|widgets|composeshelf|composetype|composestaff|composeedit|composeplay|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
+    /// speedsheet|credits|widgets|composeshelf|composetype|composestaff|composeedit|composeplay|composetriplet|composemarks|composedynamics|composespans|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
     /// `-demo watch` opens the app and then follows commands written to Documents/demo.txt, one line each,
     /// as `NUMBER SCREEN THEME [COLORS]`, so a single launch can be photographed on many screens,
     /// and `-demo live` runs the real audio code and reports to the system log.
@@ -169,6 +169,21 @@ extension AppModel {
             // The first note of the third bar picked.
             tab = .compose
             compose.demo(template: "ode", mode: .edit, selecting: 2 * 1920)
+        case "composetriplet":
+            // The fourth bar, which is made of triplets, with the triplet key down.
+            tab = .compose
+            compose.demoTriplet(at: 3 * 1920)
+        case "composemarks":
+            // The trill in the seventh bar picked, with the articulations showing.
+            tab = .compose
+            compose.demoMarks(.articulations, from: 6 * 1920 + 960, to: 7 * 1920)
+        case "composedynamics":
+            tab = .compose
+            compose.demoMarks(.dynamics, from: 0, to: 480)
+        case "composespans":
+            // The fifth bar picked, which has a diminuendo over it.
+            tab = .compose
+            compose.demoMarks(.spans, from: 4 * 1920, to: 5 * 1920)
         case "composeplay":
             tab = .compose
             compose.demoPlaying(template: "ode", atTick: 1920 * 2 + 700)

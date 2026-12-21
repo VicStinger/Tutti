@@ -1239,12 +1239,33 @@ final class ComposeModel {
         guard let template = ScoreSamples.templates.first(where: { $0.id == id }) else { return }
         let fresh = template.make()
         open(fresh)
+        editPage = .pitch
+        markPage = .articulations
+        value = ScoreTicks.quarter
+        dotted = false
+        triplet = false
         choose(mode: demoMode)
         if let tick, let item = score.event(atTick: tick, part: 0) {
             select(item, part: 0)
             mode = .edit
         }
         if let cursorTick { cursor = cursorTick }
+    }
+
+    /// The expression study with the notes in [from, to) picked and one group of marks showing.
+    func demoMarks(_ group: MarkPage, from: Int, to: Int) {
+        demo(template: "expression", mode: .edit)
+        selection = ScoreSelection(part: 0, from: from, to: to)
+        cursor = from
+        editPage = .marks
+        markPage = group
+    }
+
+    /// Typing eighth-note triplets into the expression study.
+    func demoTriplet(at tick: Int) {
+        demo(template: "expression", mode: .type, cursorAt: tick)
+        value = ScoreTicks.quarter / 2
+        triplet = true
     }
 
     /// The same, with the music playing: the playhead stands still at `tick`.
