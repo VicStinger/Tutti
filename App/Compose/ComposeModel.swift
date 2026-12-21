@@ -36,6 +36,21 @@ enum EditPage: String, CaseIterable {
     }
 }
 
+/// The groups of marks on the Marks page.
+enum MarkPage: String, CaseIterable {
+    case articulations
+    case dynamics
+    case spans
+
+    var title: String {
+        switch self {
+        case .articulations: return "Articulation"
+        case .dynamics: return "Dynamics"
+        case .spans: return "Hairpins & slurs"
+        }
+    }
+}
+
 /// A stretch of one part, in ticks from the start of the score.
 struct ScoreSelection: Equatable {
     var part: Int
@@ -59,12 +74,15 @@ final class ComposeModel {
 
     var mode: ComposeMode = .type
     var editPage: EditPage = .pitch
+    var markPage: MarkPage = .articulations
     private(set) var part = 0
     /// Where the next note goes, in ticks from the start of the score.
     private(set) var cursor = 0
     /// The note value to enter: ticks without the dot.
     private(set) var value = ScoreTicks.quarter
     private(set) var dotted = false
+    /// Three notes in the time of two: an eighth entered as a triplet lasts a third of a beat.
+    private(set) var triplet = false
     /// Notes entered join the one before as a chord.
     private(set) var chord = false
     /// An accidental waiting for the next note: 1 sharp, -1 flat, 0 natural.
@@ -237,6 +255,16 @@ final class ComposeModel {
         touched()
     }
 
+    /// Tries a change on a copy of the score and keeps it only when `change` says it came to something, so a note
+    /// that has no room leaves no step to undo.
+    @discardableResult
+    private func attempt(_ change: (inout Score) -> Bool) -> Bool {
+        var trial = score
+        guard change(&trial) else { return false }
+        commit { $0 = trial }
+        return true
+    }
+
     private func touched() {
         score.modified = Date()
         revision += 1
@@ -294,7 +322,13 @@ final class ComposeModel {
     var activeClef: Clef { score.parts[min(part, score.parts.count - 1)].clef }
 
     /// The length of the note that will be entered.
-    var ticks: Int { dotted && value >= 60 ? value * 3 / 2 : value }
+    var ticks: Int {
+        if triplet, let length = ScoreDuration.tripletLength(of: value) { return length }
+        return dotted && value >= 60 ? value * 3 / 2 : value
+    }
+
+    /// Whether there is a triplet of the chosen value.
+    var canTriplet: Bool { ScoreDuration.tripletLength(of: value) != nil }
 
     /// Nothing but rests so far.
     var isBlank: Bool {
@@ -350,11 +384,19 @@ final class ComposeModel {
     func choose(value newValue: Int) {
         value = newValue
         if newValue < 60 { dotted = false }
+        if ScoreDuration.tripletLength(of: newValue) == nil { triplet = false }
     }
 
     func toggleDot() {
         guard value >= 60 else { return }
         dotted.toggle()
+        if dotted { triplet = false }
+    }
+
+    func toggleTriplet() {
+        guard canTriplet else { return }
+        triplet.toggle()
+        if triplet { dotted = false }
     }
 
     func toggleChord() {
@@ -386,18 +428,31 @@ final class ComposeModel {
             join(pitch, to: previous)
             return
         }
-        var end = cursor
-        commit { draft in
-            end = draft.put(part: part, at: cursor, pitches: [pitch], ticks: length)
+        let at = startForEntry(of: length)
+        var end = at
+        let done = attempt { draft in
+            end = draft.put(part: part, at: at, pitches: [pitch], ticks: length)
+            return end > at
         }
-        if end <= cursor {
-            say("The score is full. Delete a bar to make room.")
+        guard done else {
+            say(noRoomText(for: length))
             return
         }
         cursor = end
         reference = pitch
         accidental = nil
         audition([pitch])
+    }
+
+    /// Where a note of this length goes. A plain note starts where a triplet under the cursor ends.
+    private func startForEntry(of length: Int) -> Int {
+        ScoreDuration.isTriplet(length) ? cursor : score.settledPosition(part: part, at: cursor)
+    }
+
+    private func noRoomText(for length: Int) -> String {
+        ScoreDuration.isTriplet(length)
+            ? "That triplet doesn't fit in the bar. Try a shorter one."
+            : "The score is full. Delete a bar to make room."
     }
 
     private func join(_ pitch: NotePitch, to target: PlacedEvent) {
@@ -415,11 +470,17 @@ final class ComposeModel {
 
     func enterRest() {
         let length = ticks
-        var end = cursor
-        commit { draft in
-            end = draft.put(part: part, at: cursor, pitches: [], ticks: length)
+        let at = startForEntry(of: length)
+        var end = at
+        let done = attempt { draft in
+            end = draft.put(part: part, at: at, pitches: [], ticks: length)
+            return end > at
         }
-        if end > cursor { cursor = end }
+        if done {
+            cursor = end
+        } else if ScoreDuration.isTriplet(length) {
+            say(noRoomText(for: length))
+        }
     }
 
     /// Deletes the note before the cursor, leaving a rest, and steps back.
@@ -493,10 +554,19 @@ final class ComposeModel {
     private func place(_ system: ScoreSystem, x: Double, y: Double, part tappedPart: Int) {
         guard let spot = system.position(atX: x), score.parts.indices.contains(tappedPart),
               system.staffTops.indices.contains(tappedPart) else { return }
-        let grid = max(ScoreTicks.smallest, min(value, ScoreTicks.quarter))
+        let length = ticks
         let capacity = score.capacity(ofMeasure: spot.measure)
-        var inBar = Int((Double(spot.tick) / Double(grid)).rounded()) * grid
-        inBar = max(0, min(inBar, capacity - grid))
+        var inBar: Int
+        if ScoreDuration.isTriplet(length) {
+            // Triplet slots count from the start of a full bar, so a pickup lines up with them too.
+            let offset = score.restOffset(spot.measure)
+            let slot: Int = Int((Double(spot.tick + offset) / Double(length)).rounded()) * length - offset
+            inBar = max(0, min(slot, capacity - length))
+        } else {
+            let grid = max(ScoreTicks.smallest, min(value, ScoreTicks.quarter))
+            inBar = Int((Double(spot.tick) / Double(grid)).rounded()) * grid
+            inBar = max(0, min(inBar, capacity - grid))
+        }
         let tick = score.measureStart(spot.measure) + inBar
 
         let clef = score.parts[tappedPart].clef
@@ -513,16 +583,17 @@ final class ComposeModel {
             selection = ScoreSelection(part: tappedPart, from: existing.start, to: existing.end)
             return
         }
-        let length = ticks
         var end = tick
-        commit { draft in
+        let done = attempt { draft in
             end = draft.put(part: tappedPart, at: tick, pitches: [pitch], ticks: length)
+            return end > tick
         }
-        guard end > tick else {
-            say("The score is full. Delete a bar to make room.")
+        guard done else {
+            say(noRoomText(for: length))
             return
         }
-        selection = ScoreSelection(part: tappedPart, from: tick, to: end)
+        let began = ScoreDuration.isTriplet(length) ? end - length : tick
+        selection = ScoreSelection(part: tappedPart, from: began, to: end)
         cursor = end
         reference = pitch
         accidental = nil
@@ -641,7 +712,11 @@ final class ComposeModel {
             var length = "tied note"
             if let known = ScoreDuration.valueAndDots(total) {
                 let name = ScoreDuration.name(of: known.value).lowercased()
-                length = known.dots > 0 ? "dotted \(name)" : name
+                if known.dots > 0 {
+                    length = "dotted \(name)"
+                } else {
+                    length = ScoreDuration.isTriplet(total) ? "\(name) triplet" : name
+                }
             }
             if first.event.isRest { return "\(barText) · \(length) rest" }
             let names = first.event.pitches.map(\.name).joined(separator: " ")
@@ -766,28 +841,46 @@ final class ComposeModel {
 
     // Length
 
-    /// Gives the picked note (and everything tied to it) a new length.
-    func changeLength(value newValue: Int, dotted wantsDot: Bool) {
+    /// Gives the picked note (and everything tied to it) a new length. A triplet makes its own room, so it writes
+    /// over what is in the triplet, the way a longer note writes over what follows it.
+    func changeLength(value newValue: Int, dotted wantsDot: Bool, triplet wantsTriplet: Bool = false) {
         guard let current = selection, selectsOneEvent, let first = selectedEvents.first else { return }
-        let target = wantsDot && newValue >= 60 ? newValue * 3 / 2 : newValue
+        var target = wantsDot && newValue >= 60 ? newValue * 3 / 2 : newValue
+        if wantsTriplet, let length = ScoreDuration.tripletLength(of: newValue) { target = length }
         let total = current.to - current.from
         let event = first.event
         let index = current.part
-        commit { draft in
-            if target < total {
+        let isTriplet = ScoreDuration.isTriplet(target)
+        var end = current.from
+        let done = attempt { draft in
+            if isTriplet {
+                draft.clear(part: index, from: current.from, to: current.to)
+            } else if target < total {
                 draft.clear(part: index, from: current.from + target, to: current.to)
             }
-            draft.put(part: index, at: current.from, pitches: event.pitches, ticks: target, tie: false,
-                      marks: event.marks, dynamic: event.dynamic)
+            end = draft.put(part: index, at: current.from, pitches: event.pitches, ticks: target, tie: false,
+                            marks: event.marks, dynamic: event.dynamic)
+            return end > current.from
         }
-        selection = ScoreSelection(part: index, from: current.from, to: current.from + target)
-        cursor = current.from + target
+        guard done else {
+            say(noRoomText(for: target))
+            return
+        }
+        let began = isTriplet ? end - target : current.from
+        selection = ScoreSelection(part: index, from: began, to: end)
+        cursor = end
     }
 
     /// The value and dot of the picked note, when it is a single plain or dotted note.
     var selectedValue: (value: Int, dots: Int)? {
         guard let current = selection, selectsOneEvent else { return nil }
         return ScoreDuration.valueAndDots(current.to - current.from)
+    }
+
+    /// The picked note is a triplet note.
+    var selectedTriplet: Bool {
+        guard let current = selection, selectsOneEvent else { return false }
+        return ScoreDuration.isTriplet(current.to - current.from)
     }
 
     // Marks and dynamics
@@ -797,7 +890,9 @@ final class ComposeModel {
         return !heads.isEmpty && heads.allSatisfy { $0.event.marks.contains(mark) }
     }
 
-    func toggle(mark: ScoreMarks) {
+    /// Turns a mark on or off for the picked notes. Turning one on takes off the marks in `replacing`, which say the
+    /// same thing in another way.
+    func toggle(mark: ScoreMarks, replacing others: ScoreMarks = []) {
         guard let current = selection else { return }
         let heads = selectedHeads
         guard !heads.isEmpty else { return }
@@ -805,6 +900,7 @@ final class ComposeModel {
         commit { draft in
             for item in heads {
                 if on {
+                    draft.parts[current.part].measures[item.measure].events[item.index].marks.subtract(others)
                     draft.parts[current.part].measures[item.measure].events[item.index].marks.formUnion(mark)
                 } else {
                     draft.parts[current.part].measures[item.measure].events[item.index].marks.subtract(mark)
@@ -822,6 +918,60 @@ final class ComposeModel {
         commit { draft in
             draft.setDynamic(part: current.part, atTick: first.start, dynamic)
         }
+    }
+
+    // Hairpins and slurs
+
+    /// How many notes are picked, not counting the pieces of a tied note after the first.
+    var pickedNoteCount: Int { selectedHeads.count }
+
+    func has(hairpin kind: ScoreSpan.Kind) -> Bool {
+        guard let current = selection else { return false }
+        return score.hasHairpin(kind, part: current.part, from: current.from, to: current.to)
+    }
+
+    var hasSlur: Bool {
+        guard let current = selection else { return false }
+        return score.hasSlur(part: current.part, from: current.from, to: current.to)
+    }
+
+    /// Puts a crescendo or diminuendo over the picked notes, or takes it off.
+    func toggle(hairpin kind: ScoreSpan.Kind) {
+        guard let current = selection else { return }
+        let on = !has(hairpin: kind)
+        let done = attempt { draft in
+            draft.setHairpin(kind, part: current.part, from: current.from, to: current.to, on: on)
+        }
+        if !done { say("Pick two or more notes to put a hairpin over them.") }
+    }
+
+    /// Puts a slur over the picked notes, or takes it off.
+    func toggleSlur() {
+        guard let current = selection else { return }
+        let on = !hasSlur
+        let done = attempt { draft in
+            draft.setSlur(part: current.part, from: current.from, to: current.to, on: on)
+        }
+        if !done { say("Pick two or more notes to slur them together.") }
+    }
+
+    /// Takes every hairpin and slur off the picked notes.
+    func clearSpans() {
+        guard let current = selection else { return }
+        commit { draft in
+            draft.clearSpans(part: current.part, from: current.from, to: current.to)
+        }
+    }
+
+    /// From the entry panels: picks the note just entered and opens its marks.
+    func markLastNote() {
+        guard let previous = previousEvent(), !previous.event.isRest else {
+            say("Enter a note first, then add marks to it.")
+            return
+        }
+        select(previous, part: part)
+        mode = .edit
+        editPage = .marks
     }
 
     // Ties
@@ -1015,6 +1165,9 @@ final class ComposeModel {
         isPlaying = false
         timeline = nil
         playheadMeasure = -1
+        #if DEBUG
+        demoHead = nil
+        #endif
     }
 
     private func poll() {
@@ -1031,6 +1184,9 @@ final class ComposeModel {
 
     /// Where the music being heard is, in ticks from the start, or nil when nothing is playing.
     func playheadTick(at time: Double = CACurrentMediaTime()) -> Double? {
+        #if DEBUG
+        if isPlaying, let demoHead { return demoHead }
+        #endif
         guard isPlaying, let timeline else { return nil }
         let head = audio.scoreHead(at: time)
         guard head.running else { return nil }
@@ -1074,6 +1230,10 @@ final class ComposeModel {
 
     // MARK: - Screenshots
 
+    #if DEBUG
+    /// While a demo screen pretends the music is playing: how many ticks in.
+    @ObservationIgnored private var demoHead: Double?
+
     /// For the demo screens: open a template and put the app in a given state.
     func demo(template id: String, mode demoMode: ComposeMode, selecting tick: Int? = nil, cursorAt cursorTick: Int? = nil) {
         guard let template = ScoreSamples.templates.first(where: { $0.id == id }) else { return }
@@ -1087,8 +1247,27 @@ final class ComposeModel {
         if let cursorTick { cursor = cursorTick }
     }
 
-    func demoShelf() {
+    /// The same, with the music playing: the playhead stands still at `tick`.
+    func demoPlaying(template id: String, atTick tick: Double) {
+        demo(template: id, mode: .type)
+        demoHead = tick
+        isPlaying = true
+        playheadMeasure = min(score.locate(Int(tick)).measure, max(0, score.measureCount - 1))
+    }
+
+    /// Back to the shelf. With `seeded`, a few saved scores are put on it if it is empty.
+    func demoShelf(seeded: Bool) {
         stopPlayback()
         isOpen = false
+        guard seeded, library.isEmpty else { return }
+        let ages: [Double] = [5 * 3600, 2 * 86400, 9 * 86400]
+        for (number, id) in ["ode", "frere", "jingle"].enumerated() {
+            guard let template = ScoreSamples.templates.first(where: { $0.id == id }) else { continue }
+            var made = template.make()
+            made.modified = Date().addingTimeInterval(-ages[number])
+            try? store.save(made)
+            library.append(made)
+        }
     }
+    #endif
 }

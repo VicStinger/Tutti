@@ -43,6 +43,46 @@ struct TieIcon: View {
     }
 }
 
+/// A slur, for the key that joins several notes under one.
+struct SlurIcon: View {
+    var body: some View {
+        Canvas { context, size in
+            var path = Path()
+            path.move(to: CGPoint(x: 1, y: size.height * 0.8))
+            path.addQuadCurve(to: CGPoint(x: size.width - 1, y: size.height * 0.8),
+                              control: CGPoint(x: size.width / 2, y: -size.height * 0.2))
+            context.stroke(path, with: .foreground, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+        }
+        .frame(width: 28, height: 16)
+    }
+}
+
+/// A hairpin, for the keys that make a stretch of notes louder or softer.
+struct HairpinIcon: View {
+    /// Opening is a crescendo, closing a diminuendo.
+    var opening: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let mid = size.height / 2
+            var path = Path()
+            if opening {
+                path.move(to: CGPoint(x: 1, y: mid))
+                path.addLine(to: CGPoint(x: size.width - 1, y: 1))
+                path.move(to: CGPoint(x: 1, y: mid))
+                path.addLine(to: CGPoint(x: size.width - 1, y: size.height - 1))
+            } else {
+                path.move(to: CGPoint(x: 1, y: 1))
+                path.addLine(to: CGPoint(x: size.width - 1, y: mid))
+                path.move(to: CGPoint(x: 1, y: size.height - 1))
+                path.addLine(to: CGPoint(x: size.width - 1, y: mid))
+            }
+            context.stroke(path, with: .foreground, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: 30, height: 16)
+    }
+}
+
 /// The face of a key on the entry panels.
 struct KeyStyle: ButtonStyle {
     var selected = false
@@ -100,13 +140,15 @@ struct DurationChoice: Identifiable {
     ]
 }
 
-/// The row of note lengths, with a dot.
+/// The row of note lengths, with a dot and a triplet.
 struct ValueRow: View {
     var selectedValue: Int?
     var dotted: Bool
+    var triplet = false
     var enabled = true
     let pick: (Int) -> Void
     let toggleDot: () -> Void
+    let toggleTriplet: () -> Void
 
     var body: some View {
         HStack(spacing: 5) {
@@ -119,6 +161,11 @@ struct ValueRow: View {
             KeyCap(name: "Dotted", selected: dotted, enabled: enabled && (selectedValue ?? 480) >= 60, height: 44,
                    action: toggleDot) {
                 GlyphIcon(code: Smufl.augmentationDot, sp: 18)
+            }
+            KeyCap(name: "Triplet", selected: triplet,
+                   enabled: enabled && ScoreDuration.tripletLength(of: selectedValue ?? 480) != nil, height: 44,
+                   action: toggleTriplet) {
+                GlyphIcon(code: ScoreGlyph.tuplet3, sp: 9)
             }
         }
     }

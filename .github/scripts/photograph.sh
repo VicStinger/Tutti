@@ -94,6 +94,26 @@ show school-maroon-metronome metronome school 6E1423,FFC629
 show hall-speed speed hall
 show hall-speedsheet speedsheet hall
 
+# Compose: the shelf, then the editor in each way of putting notes in, and with the music playing.
+show hall-compose-shelf composeshelf hall
+show hall-compose composetype hall
+show hall-compose-staff composestaff hall
+show hall-compose-edit composeedit hall
+show hall-compose-play composeplay hall
+# The page in every theme.
+for theme in sheet stadium chalk pit school $seasonal; do
+  show "$theme-compose" composetype "$theme"
+done
+show school-maroon-compose composetype school 6E1423,FFC629
+# A picked note is drawn in the accent colour on a wash, so each theme gets one.
+for theme in sheet stadium chalk pit school $seasonal; do
+  show "$theme-compose-edit" composeedit "$theme"
+done
+# The playhead has its own colour.
+for theme in sheet stadium chalk school christmas halloween newyear thanksgiving; do
+  show "$theme-compose-play" composeplay "$theme"
+done
+
 # Then the rest, to look over.
 for theme in $seasonal; do
   case $theme in christmas|spring) ;; *) show "$theme-intune" intune "$theme" ;; esac
@@ -116,6 +136,11 @@ show sheet-speed speed sheet
 # The credits at the bottom of Settings.
 show winter-credits credits winter
 show hall-credits credits hall
+# The shelf in a few more themes.
+for theme in chalk stadium christmas halloween; do
+  show "$theme-compose-shelf" composeshelf "$theme"
+done
+show chalk-compose-staff composestaff chalk
 # The links the widgets send, opened the way the app opens them.
 show link-metronome linkmetronome hall
 show link-drone linkdrone hall

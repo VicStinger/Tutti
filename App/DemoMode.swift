@@ -35,7 +35,7 @@ enum DemoFlags {
 
 extension AppModel {
     /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|pickerlate|pickericons|speed|
-    /// speedsheet|credits|widgets|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
+    /// speedsheet|credits|widgets|composeshelf|composetype|composestaff|composeedit|composeplay|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
     /// `-demo watch` opens the app and then follows commands written to Documents/demo.txt, one line each,
     /// as `NUMBER SCREEN THEME [COLORS]`, so a single launch can be photographed on many screens,
     /// and `-demo live` runs the real audio code and reports to the system log.
@@ -71,6 +71,7 @@ extension AppModel {
             DemoFlags.shownIcon = nil
             metronome.stop()
             drone.stop()
+            compose.demoShelf(seeded: false)
         }
 
         let themes = ThemeStore.shared
@@ -88,6 +89,11 @@ extension AppModel {
         settings.flash = false
         settings.conductorView = .section
         settings.rampOn = false
+        settings.composeZoom = 1
+        settings.composeClick = false
+        settings.composeCountIn = false
+        settings.composeFollow = true
+        settings.composeClassic = false
 
         switch demo {
         case "intune":
@@ -149,6 +155,23 @@ extension AppModel {
             }
             // After the sheet before it has finished going away: one asked for too soon is dropped.
             after(1.8) { self.choosingTheme = true }
+        case "composeshelf":
+            tab = .compose
+            compose.demoShelf(seeded: true)
+        case "composetype":
+            // Ode to Joy with the cursor at the start of the fifth bar.
+            tab = .compose
+            compose.demo(template: "ode", mode: .type, cursorAt: 4 * 1920)
+        case "composestaff":
+            tab = .compose
+            compose.demo(template: "frere", mode: .staff, cursorAt: 2 * 1920)
+        case "composeedit":
+            // The first note of the third bar picked.
+            tab = .compose
+            compose.demo(template: "ode", mode: .edit, selecting: 2 * 1920)
+        case "composeplay":
+            tab = .compose
+            compose.demoPlaying(template: "ode", atTick: 1920 * 2 + 700)
         case "icontest":
             runIconSmokeTest()
         case "linkmetronome":

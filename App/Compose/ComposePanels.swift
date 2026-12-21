@@ -51,8 +51,9 @@ struct TypePanel: View {
             if compose.score.parts.count > 1 {
                 PartPicker()
             }
-            ValueRow(selectedValue: compose.value, dotted: compose.dotted,
-                     pick: { compose.choose(value: $0) }, toggleDot: { compose.toggleDot() })
+            ValueRow(selectedValue: compose.value, dotted: compose.dotted, triplet: compose.triplet,
+                     pick: { compose.choose(value: $0) }, toggleDot: { compose.toggleDot() },
+                     toggleTriplet: { compose.toggleTriplet() })
             HStack(spacing: 5) {
                 ForEach(0..<7, id: \.self) { letter in
                     letterKey(letter, compose: compose)
@@ -80,6 +81,11 @@ struct TypePanel: View {
                 }
                 KeyCap(name: "Chord", selected: compose.chord, action: { compose.toggleChord() }) {
                     Text("Chord")
+                }
+                KeyCap(name: "Dynamics and articulation for the last note", action: { compose.markLastNote() }) {
+                    Text("Marks")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 KeyCap(name: "Delete the last note", action: { compose.backspace() }) {
                     Image(systemName: "delete.left")
@@ -113,8 +119,9 @@ struct StaffPanel: View {
             if compose.score.parts.count > 1 {
                 PartPicker()
             }
-            ValueRow(selectedValue: compose.value, dotted: compose.dotted,
-                     pick: { compose.choose(value: $0) }, toggleDot: { compose.toggleDot() })
+            ValueRow(selectedValue: compose.value, dotted: compose.dotted, triplet: compose.triplet,
+                     pick: { compose.choose(value: $0) }, toggleDot: { compose.toggleDot() },
+                     toggleTriplet: { compose.toggleTriplet() })
             HStack(spacing: 5) {
                 accidentalKey(-1, code: ScoreGlyph.flat, name: "Flat", compose: compose)
                 accidentalKey(0, code: ScoreGlyph.natural, name: "Natural", compose: compose)
@@ -132,7 +139,14 @@ struct StaffPanel: View {
                     Image(systemName: "arrow.up")
                 }
             }
-            PanelCaption(text: "Tap the staff to place a note. Use the arrows to nudge the last one.")
+            HStack(spacing: 8) {
+                KeyCap(name: "Dynamics and articulation for the last note", height: 34, action: { compose.markLastNote() }) {
+                    Text("Marks")
+                        .font(Theme.label(13, weight: .semibold))
+                }
+                .frame(width: 84)
+                PanelCaption(text: "Tap the staff to place a note. Arrows nudge it.")
+            }
         }
     }
 }
@@ -237,11 +251,16 @@ struct EditPanel: View {
     private func lengthPage(_ compose: ComposeModel) -> some View {
         let single = compose.selectsOneEvent
         let known = compose.selectedValue
+        let dots = known?.dots ?? 0
+        let isTriplet = compose.selectedTriplet
         return VStack(spacing: 6) {
-            ValueRow(selectedValue: known?.value, dotted: (known?.dots ?? 0) > 0, enabled: single,
-                     pick: { compose.changeLength(value: $0, dotted: (known?.dots ?? 0) > 0) },
+            ValueRow(selectedValue: known?.value, dotted: dots > 0, triplet: isTriplet, enabled: single,
+                     pick: { compose.changeLength(value: $0, dotted: dots > 0, triplet: isTriplet) },
                      toggleDot: {
-                         if let known { compose.changeLength(value: known.value, dotted: known.dots == 0) }
+                         if let known { compose.changeLength(value: known.value, dotted: dots == 0, triplet: false) }
+                     },
+                     toggleTriplet: {
+                         if let known { compose.changeLength(value: known.value, dotted: false, triplet: !isTriplet) }
                      })
             HStack(spacing: 5) {
                 KeyCap(name: "Tie to the next note", selected: compose.isTied, enabled: compose.canTie || compose.isTied,
@@ -258,30 +277,113 @@ struct EditPanel: View {
     }
 
     private func marksPage(_ compose: ComposeModel) -> some View {
-        let on = compose.hasSelection
+        let group = Binding<MarkPage>(get: { compose.markPage }, set: { compose.markPage = $0 })
         return VStack(spacing: 6) {
+            SegmentBar(values: MarkPage.allCases, selection: group) {
+                Text($0.title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            switch compose.markPage {
+            case .articulations: articulationKeys(compose)
+            case .dynamics: dynamicKeys(compose)
+            case .spans: spanKeys(compose)
+            }
+        }
+    }
+
+    private func articulationKeys(_ compose: ComposeModel) -> some View {
+        VStack(spacing: 6) {
             HStack(spacing: 5) {
-                markKey(.staccato, code: ScoreGlyph.staccatoAbove, size: 16, name: "Staccato", compose: compose)
-                markKey(.accent, code: ScoreGlyph.accentAbove, size: 10, name: "Accent", compose: compose)
+                markKey(.staccato, code: ScoreGlyph.staccatoAbove, size: 16, name: "Staccato",
+                        replacing: .staccatissimo, compose: compose)
+                markKey(.staccatissimo, code: ScoreGlyph.staccatissimoAbove, size: 12, name: "Staccatissimo",
+                        replacing: .staccato, compose: compose)
                 markKey(.tenuto, code: ScoreGlyph.tenutoAbove, size: 14, name: "Tenuto", compose: compose)
-                markKey(.marcato, code: ScoreGlyph.marcatoAbove, size: 10, name: "Marcato", compose: compose)
-                markKey(.fermata, code: ScoreGlyph.fermataAbove, size: 8, name: "Fermata", compose: compose)
+                markKey(.accent, code: ScoreGlyph.accentAbove, size: 10, name: "Accent",
+                        replacing: .marcato, compose: compose)
             }
             HStack(spacing: 5) {
-                ForEach([ScoreDynamic.pp, .p, .mp, .mf, .f, .ff], id: \.self) { dynamic in
-                    KeyCap(name: "Dynamic \(dynamic.name)", selected: compose.selectedDynamic == dynamic, enabled: on,
-                           height: 40, action: { compose.set(dynamic: compose.selectedDynamic == dynamic ? nil : dynamic) }) {
-                        GlyphIcon(code: ScoreGlyph.dynamic(dynamic), sp: 6)
-                    }
+                markKey(.marcato, code: ScoreGlyph.marcatoAbove, size: 10, name: "Marcato",
+                        replacing: .accent, compose: compose)
+                markKey(.trill, code: ScoreGlyph.trill, size: 7, name: "Trill", compose: compose)
+                markKey(.breath, code: ScoreGlyph.breath, size: 14, name: "Breath mark", compose: compose)
+                markKey(.fermata, code: ScoreGlyph.fermataAbove, size: 8, name: "Fermata", compose: compose)
+            }
+        }
+    }
+
+    private func markKey(_ mark: ScoreMarks, code: UInt16, size: CGFloat, name: String, replacing others: ScoreMarks = [],
+                         compose: ComposeModel) -> some View {
+        KeyCap(name: name, selected: compose.has(mark: mark), enabled: compose.hasSelection, height: 46,
+               action: { compose.toggle(mark: mark, replacing: others) }) {
+            VStack(spacing: 2) {
+                GlyphIcon(code: code, sp: size)
+                    .frame(height: 20)
+                Text(name)
+                    .font(Theme.label(10, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+    }
+
+    private func dynamicKeys(_ compose: ComposeModel) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 5) {
+                ForEach([ScoreDynamic.ppp, .pp, .p, .mp, .mf], id: \.self) { dynamic in
+                    dynamicKey(dynamic, compose: compose)
+                }
+            }
+            HStack(spacing: 5) {
+                ForEach([ScoreDynamic.f, .ff, .fff, .sfz], id: \.self) { dynamic in
+                    dynamicKey(dynamic, compose: compose)
+                }
+                KeyCap(name: "No dynamic", enabled: compose.selectedDynamic != nil, height: 40,
+                       action: { compose.set(dynamic: nil) }) {
+                    Image(systemName: "xmark")
                 }
             }
         }
     }
 
-    private func markKey(_ mark: ScoreMarks, code: UInt16, size: CGFloat, name: String, compose: ComposeModel) -> some View {
-        KeyCap(name: name, selected: compose.has(mark: mark), enabled: compose.hasSelection, height: 44,
-               action: { compose.toggle(mark: mark) }) {
-            GlyphIcon(code: code, sp: size)
+    private func dynamicKey(_ dynamic: ScoreDynamic, compose: ComposeModel) -> some View {
+        KeyCap(name: "Dynamic \(dynamic.name)", selected: compose.selectedDynamic == dynamic,
+               enabled: compose.hasSelection, height: 40,
+               action: { compose.set(dynamic: compose.selectedDynamic == dynamic ? nil : dynamic) }) {
+            GlyphIcon(code: ScoreGlyph.dynamic(dynamic), sp: 6)
+        }
+    }
+
+    private func spanKeys(_ compose: ComposeModel) -> some View {
+        let ready = compose.pickedNoteCount >= 2
+        return VStack(spacing: 6) {
+            HStack(spacing: 5) {
+                spanKey("Crescendo", selected: compose.has(hairpin: .crescendo), enabled: ready,
+                        icon: HairpinIcon(opening: true), action: { compose.toggle(hairpin: .crescendo) })
+                spanKey("Diminuendo", selected: compose.has(hairpin: .diminuendo), enabled: ready,
+                        icon: HairpinIcon(opening: false), action: { compose.toggle(hairpin: .diminuendo) })
+                spanKey("Slur", selected: compose.hasSlur, enabled: ready,
+                        icon: SlurIcon(), action: { compose.toggleSlur() })
+                spanKey("Remove", selected: false, enabled: compose.hasSelection,
+                        icon: Image(systemName: "xmark"), action: { compose.clearSpans() })
+            }
+            PanelCaption(text: ready ? "Over the \(compose.pickedNoteCount) picked notes."
+                                     : "Pick two or more notes: tap one, turn on Range, tap another.")
+        }
+    }
+
+    private func spanKey<Icon: View>(_ title: String, selected: Bool, enabled: Bool, icon: Icon,
+                                     action: @escaping () -> Void) -> some View {
+        KeyCap(name: title, selected: selected, enabled: enabled, height: 46, action: action) {
+            VStack(spacing: 2) {
+                icon
+                    .frame(height: 20)
+                Text(title)
+                    .font(Theme.label(10, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
         }
     }
 
