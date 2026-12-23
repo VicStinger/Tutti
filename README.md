@@ -18,6 +18,7 @@ A tuner, drone, metronome and sheet music editor for concert band. iPhone and iP
 - Knows 19 band instruments. Pick yours and it shows the note as written on your part, with the concert pitch underneath.
 - Says "Push in" or "Pull out", not just a number.
 - Keeps six seconds of pitch history for long-tone practice.
+- A pitch report: how sharp or flat you tend to play each note, so you know which ones to work on.
 - A = 415 to 466 Hz.
 
 **Drone**
@@ -38,7 +39,9 @@ A tuner, drone, metronome and sheet music editor for concert band. iPhone and iP
 - Note values from whole to 64th, dotted notes and triplets, rests, ties and chords.
 - Dynamics from *ppp* to *fff* and *sfz*, crescendo and diminuendo hairpins, slurs, staccato, staccatissimo, tenuto, accent, marcato, trill, breath mark and fermata. Playback follows them.
 - Several parts, each for its own band instrument, clef and sound, with key and time signatures, pickup bars and tempo.
+- B♭, E♭ and F instruments read their own key, as on a real band part. Copy a part to another instrument and it is transposed for you.
 - Loop, metronome click, count in, and a playhead that follows along.
+- Print the full score or one player's part, or send it as a PDF.
 - Send a score as a MIDI file or a Tutti score, and import one back.
 - The page is dressed in whichever theme you use, or switch to white paper.
 
@@ -57,6 +60,22 @@ A tuner, drone, metronome and sheet music editor for concert band. iPhone and iP
 </p>
 
 For a triplet, choose a note value and press the **3** beside the dot. The first note makes the whole triplet, with rests to fill in. For dynamics and articulations, pick a note and open **Edit**, then **Marks** (the **Marks** key while typing goes straight to the last note). For a hairpin or a slur, pick the first note, turn on **Range** and pick the last one.
+
+For a PDF, open the **…** menu above the page and choose **Share or export**. To give a part to another player, tap the title for the score settings and choose **Copy a part for another instrument**.
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-compose-share.png" width="24%" alt="Sharing a score as a PDF, for everyone or for one player">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/compose-pdf-part.png" width="24%" alt="A printed alto sax part">
+</p>
+
+## Pitch report
+
+Hold long tones with the tuner open and Tutti fills in your tendency chart: how sharp or flat each note has been, as written for your instrument. Tap the chart button beside the strobe disc to see it. Only notes you hold are counted, and recent playing counts most.
+
+<p>
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/hall-report.png" width="24%" alt="The pitch report for an alto sax, low notes flat and high notes sharp">
+  <img src="https://raw.githubusercontent.com/VicStinger/Tutti/screenshots/sheet-report.png" width="24%" alt="The pitch report in the Sheet Music theme">
+</p>
 
 ## Widgets and the speed builder
 
@@ -193,7 +212,7 @@ Open `Tutti.xcodeproj` in Xcode 16 or later, choose your team under Signing, and
 Every push to `main` also builds on GitHub Actions: it runs the tests, publishes the IPA to a release, then opens the app in a simulator and saves the pictures above to the `screenshots` branch. A push to a branch named `dev/...` does the same checks and takes the pictures (into `screenshots-dev`), but publishes nothing.
 
 ```
-Core/        the score (editing, layout, playback, MIDI), pitch detection, metronome timing, speed builder, links, drone and conducting maths, palettes, the theme calendar and the app icon names
+Core/        the score (editing, layout, playback, MIDI), pitch detection, the pitch report, metronome timing, speed builder, links, drone and conducting maths, palettes, the theme calendar and the app icon names
 App/         the SwiftUI app and audio engine
 WidgetViews/ what the widgets draw (the app also shows them in its screenshot demos)
 Widgets/     the widget extension: settings, timelines and the bundle
@@ -202,7 +221,7 @@ CoreTests/   tests for Core (swift test)
 
 ## Privacy
 
-Pitch is worked out on your device. Nothing is recorded, and the app has no network code. The microphone is only open while the tuner is on screen.
+Pitch is worked out on your device. No sound is recorded, and the app has no network code. The microphone is only open while the tuner is on screen. The pitch report keeps only how sharp or flat each note was, on your phone.
 
 ## Credits
 
