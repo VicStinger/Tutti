@@ -112,6 +112,11 @@ public enum ScoreFile {
     /// Makes sure every part has the same number of measures, and that each one adds up, whatever was in the file.
     static func repair(_ score: inout Score) {
         if score.parts.isEmpty { score.parts = [ScorePart()] }
+        if score.version < 2 {
+            // Version 1 wrote one signature on every part. Keep the first part looking as it did.
+            score.key = score.key.concert(below: score.parts[0].transposition)
+            score.version = 2
+        }
         score.tempo = max(Score.tempoRange.lowerBound, min(Score.tempoRange.upperBound, score.tempo))
         if score.pickup < 0 || score.pickup >= score.time.capacity { score.pickup = 0 }
         let count = max(1, score.parts.map { $0.measures.count }.max() ?? 1)

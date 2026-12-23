@@ -125,6 +125,7 @@ public enum ScoreSamples {
         ScoreTemplate(id: "frere", title: "Frère Jacques", detail: "A round for two parts", make: { frereJacques() }),
         ScoreTemplate(id: "jingle", title: "Jingle Bells", detail: "The chorus, in G major", make: { jingleBells() }),
         ScoreTemplate(id: "scale", title: "Concert B♭ scale", detail: "A warm-up for the whole band", make: { concertScale() }),
+        ScoreTemplate(id: "band", title: "Band warm-up", detail: "The scale written out for four players", make: { bandWarmUp() }),
         ScoreTemplate(id: "expression", title: "Expression study", detail: "Triplets, slurs, hairpins and articulations", make: { expressionStudy() }),
     ]
 
@@ -197,6 +198,21 @@ public enum ScoreSamples {
         @mf Bb3:e C4 D4 Eb4 F4 G4 A4 Bb4 | Bb4 A4 G4 F4 Eb4 D4 C4 Bb3 |
         Bb3:q C4 D4 Eb4 | @f F4:q G4 A4 Bb4 | Bb4:q A4 G4 F4 | @mf Eb4:q D4 C4 Bb3 | Bb3:w
         """)
+        return score
+    }
+
+    /// The concert B♭ scale written out for four players, each in their own key.
+    public static func bandWarmUp() -> Score {
+        var score = concertScale()
+        score.title = "Band warm-up"
+        score.addPart(copying: 0, for: "bb-clarinet", name: "B♭ clarinet", clef: .treble, sound: .clarinet)
+        score.addPart(copying: 0, for: "alto-sax", name: "Alto sax", clef: .treble, sound: .clarinet)
+        score.addPart(copying: 0, for: "trombone", name: "Trombone", clef: .bass, sound: .trumpet)
+        // The flute takes the top line, an octave above everyone's starting point.
+        score.changeInstrument(part: 0, to: "flute", clef: .treble, keepingSound: true)
+        score.transpose(part: 0, from: 0, to: score.totalTicks, semitones: 12)
+        score.parts[0].name = "Flute"
+        score.parts[0].sound = .flute
         return score
     }
 }

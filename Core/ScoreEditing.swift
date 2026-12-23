@@ -444,7 +444,7 @@ extension Score {
                 if exactOctaves {
                     pitches.append(NotePitch(step: pitch.step + 7 * octaves, alter: pitch.alter))
                 } else {
-                    pitches.append(NotePitch.spelled(midi: pitch.midi + semitones, in: key))
+                    pitches.append(NotePitch.spelled(midi: pitch.midi + semitones, in: writtenKey(of: part)))
                 }
             }
             parts[part].measures[item.measure].events[item.index].pitches = pitches.sorted()

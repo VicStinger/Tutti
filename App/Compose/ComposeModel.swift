@@ -93,6 +93,8 @@ final class ComposeModel {
     /// While on, picking another note stretches the selection to it.
     var extending = false
     private(set) var clipboard: [ScoreEvent] = []
+    /// The transposition of the part the clipboard came from, so pasting elsewhere keeps the sound.
+    @ObservationIgnored private var clipboardTransposition = 0
     /// A short message for the person, shown for a moment.
     private(set) var notice: String?
     private(set) var canUndo = false
@@ -357,7 +359,7 @@ final class ComposeModel {
 
     /// The pitch a letter key will enter now.
     func pitch(forLetter letter: Int) -> NotePitch {
-        let alter = accidental ?? score.key.alter(letter: letter)
+        let alter = accidental ?? score.writtenKey(of: part).alter(letter: letter)
         return NotePitch.nearest(letter: letter, to: reference, alter: alter)
     }
 
@@ -573,7 +575,7 @@ final class ComposeModel {
         let relative = min(max(y - system.staffTops[tappedPart], -5.5), 9.5)
         let step = clef.step(forY: relative)
         let letter = ((step % 7) + 7) % 7
-        let alter = accidental ?? score.key.alter(letter: letter)
+        let alter = accidental ?? score.writtenKey(of: tappedPart).alter(letter: letter)
         let pitch = NotePitch(step: step, alter: alter)
 
         part = tappedPart
@@ -753,12 +755,14 @@ final class ComposeModel {
     func copySelection() {
         guard let current = selection else { return }
         clipboard = score.clip(part: current.part, from: current.from, to: current.to)
+        clipboardTransposition = score.parts[current.part].transposition
         say(clipboard.isEmpty ? "Nothing to copy." : "Copied.")
     }
 
     func cutSelection() {
         guard let current = selection else { return }
         clipboard = score.clip(part: current.part, from: current.from, to: current.to)
+        clipboardTransposition = score.parts[current.part].transposition
         deleteSelection()
     }
 
@@ -766,7 +770,9 @@ final class ComposeModel {
         guard !clipboard.isEmpty else { return }
         let index = selection?.part ?? part
         let at = selection?.from ?? cursor
-        let pieces = clipboard
+        // Into another instrument's part the notes are rewritten, so they sound as they did.
+        let shift = score.parts[index].transposition - clipboardTransposition
+        let pieces = Score.moved(clipboard, by: shift, in: score.writtenKey(of: index))
         var end = at
         commit { draft in
             end = draft.paste(pieces, part: index, at: at)
@@ -795,7 +801,7 @@ final class ComposeModel {
     /// Sets a sharp, flat or natural on the picked notes, or takes it off again when it is already there.
     func respell(_ alter: Int) {
         guard let current = selection else { return }
-        let key = score.key
+        let key = score.writtenKey(of: current.part)
         commit { draft in
             for item in draft.placedEvents(part: current.part)
             where item.start >= current.from && item.start < current.to && !item.event.isRest {
@@ -814,7 +820,7 @@ final class ComposeModel {
     /// Moves the picked notes up or down the staff by whole lines and spaces, keeping the key.
     func nudge(steps: Int) {
         guard let current = selection else { return }
-        let key = score.key
+        let key = score.writtenKey(of: current.part)
         let steps0 = steps
         let stepsOK = selectedNotes.allSatisfy { item in
             item.event.pitches.allSatisfy { $0.step + steps0 >= 7 && $0.step + steps0 <= 55 }
@@ -1092,6 +1098,36 @@ final class ComposeModel {
             change(&draft.parts[index])
         }
         reference = lastPitch(before: cursor, part: part)
+    }
+
+    /// Gives a part another instrument, with the clef and sound that go with it.
+    func changeInstrument(_ index: Int, to id: String, keepingSound: Bool) {
+        guard score.parts.indices.contains(index), score.parts[index].instrument != id else { return }
+        let chosen = Instrument.with(id: id)
+        let before = Instrument.with(id: score.parts[index].instrument).name
+        let name = score.parts[index].name
+        let generic = name.isEmpty || name == before || name == "Melody" || name.hasPrefix("Part ")
+        commit { draft in
+            draft.changeInstrument(part: index, to: id, clef: chosen.suggestedClef, keepingSound: keepingSound)
+            draft.parts[index].sound = chosen.suggestedSound
+            if generic { draft.parts[index].name = chosen.name }
+        }
+        reference = lastPitch(before: cursor, part: part)
+    }
+
+    /// Writes a part out again for another instrument, below the others.
+    func copyPart(_ source: Int, for instrument: Instrument) {
+        guard score.parts.indices.contains(source), score.parts.count < 8 else { return }
+        var name = instrument.name
+        var number = 2
+        while score.parts.contains(where: { $0.name == name }) {
+            name = "\(instrument.name) \(number)"
+            number += 1
+        }
+        commit { draft in
+            draft.addPart(copying: source, for: instrument.id, name: name, clef: instrument.suggestedClef,
+                          sound: instrument.suggestedSound)
+        }
     }
 
     /// For sliders and text fields: saved as it changes, without an undo step each time.

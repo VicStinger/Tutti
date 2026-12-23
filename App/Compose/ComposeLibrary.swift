@@ -172,7 +172,9 @@ struct ComposeLibrary: View {
 
     private func detail(_ score: Score) -> String {
         let bars = score.measureCount
-        var text = score.time.label + " · " + score.key.name + " · \(bars) bar" + (bars == 1 ? "" : "s")
+        // One player thinks in their own key; a band thinks in concert pitch.
+        let key = score.parts.count == 1 ? score.writtenKey(of: 0) : score.key
+        var text = score.time.label + " · " + key.name + " · \(bars) bar" + (bars == 1 ? "" : "s")
         if score.parts.count > 1 { text += " · \(score.parts.count) parts" }
         return text
     }

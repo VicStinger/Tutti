@@ -137,7 +137,13 @@ struct ScoreSettingsSheet: View {
         let score = compose.score
         let title = Binding<String>(get: { compose.score.title }, set: { compose.setTitle($0) })
         let composer = Binding<String>(get: { compose.score.composer }, set: { compose.setComposer($0) })
-        let key = Binding<ScoreKey>(get: { compose.score.key }, set: { compose.setKey($0, movingNotes: movingNotes) })
+        // With one part the key is the one on its page; with more it is the concert key.
+        let solo = score.parts.count == 1
+        let shift = score.parts.first?.transposition ?? 0
+        let key = Binding<ScoreKey>(
+            get: { solo ? compose.score.writtenKey(of: 0) : compose.score.key },
+            set: { chosen in compose.setKey(solo ? chosen.concert(below: shift) : chosen, movingNotes: movingNotes) }
+        )
         let time = Binding<ScoreTime>(get: { compose.score.time }, set: { compose.setTime($0, pickup: compose.score.pickup) })
         NavigationStack {
             Form {
@@ -163,9 +169,9 @@ struct ScoreSettingsSheet: View {
                     Toggle("Move the notes to the new key", isOn: $movingNotes)
                         .tint(Theme.look.switchTint)
                 } header: {
-                    Text("Key")
+                    Text(solo ? "Key" : "Concert key")
                 } footer: {
-                    Text("\(score.key.name) has \(score.key.signatureText). With the switch on, the tune keeps its shape and moves up or down. Off, only the key signature changes.")
+                    Text(keyText(score))
                 }
                 .listRowBackground(Theme.surface)
 
@@ -199,10 +205,12 @@ struct ScoreSettingsSheet: View {
                         Label("Add a part", systemImage: "plus")
                     }
                     .disabled(score.parts.count >= 8)
+                    copyMenu(compose)
+                        .disabled(score.parts.count >= 8 || compose.isBlank)
                 } header: {
                     Text("Parts")
                 } footer: {
-                    Text("Each part gets its own staff, and they all play together.")
+                    Text("Each part gets its own staff, and they all play together. A copy for another instrument is already transposed.")
                 }
                 .listRowBackground(Theme.surface)
             }
@@ -215,6 +223,53 @@ struct ScoreSettingsSheet: View {
         }
         .tint(Theme.accent)
         .preferredColorScheme(Theme.look.scheme)
+    }
+
+    private func partDetail(_ part: ScorePart, index: Int) -> String {
+        let score = app.compose.score
+        var text = Instrument.with(id: part.instrument).name + " · " + part.clef.title + " clef"
+        let written = score.writtenKey(of: index)
+        if written.fifths != score.key.fifths { text += " · reads \(written.name)" }
+        return text
+    }
+
+    /// "Copy a part for another instrument": which part, then which instrument.
+    private func copyMenu(_ compose: ComposeModel) -> some View {
+        let parts = compose.score.parts
+        return Menu {
+            if parts.count == 1 {
+                instrumentChoices { compose.copyPart(0, for: $0) }
+            } else {
+                ForEach(Array(parts.indices), id: \.self) { index in
+                    Menu(parts[index].name.isEmpty ? "Part \(index + 1)" : parts[index].name) {
+                        instrumentChoices { compose.copyPart(index, for: $0) }
+                    }
+                }
+            }
+        } label: {
+            Label("Copy a part for another instrument", systemImage: "doc.on.doc")
+        }
+    }
+
+    private func instrumentChoices(_ choose: @escaping (Instrument) -> Void) -> some View {
+        ForEach([Instrument.Family.woodwind, .brass, .percussion], id: \.self) { family in
+            Section(family.rawValue) {
+                ForEach(Instrument.all.filter { $0.family == family }) { instrument in
+                    Button(instrument.name) { choose(instrument) }
+                }
+            }
+        }
+    }
+
+    private func keyText(_ score: Score) -> String {
+        let switchText = " With the switch on, the tune keeps its shape and moves up or down. Off, only the key signature changes."
+        if score.parts.count > 1 {
+            return "B♭, E♭ and F instruments read their own key signatures." + switchText
+        }
+        let written = score.writtenKey(of: 0)
+        var text = "\(written.name) has \(written.signatureText)."
+        if written.fifths != score.key.fifths { text += " It sounds in concert \(score.key.name)." }
+        return text + switchText
     }
 
     private func timeOptions(_ score: Score) -> [ScoreTime] {
@@ -256,7 +311,7 @@ struct ScoreSettingsSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(part.name.isEmpty ? "Part \(index + 1)" : part.name)
                     .foregroundStyle(Theme.text)
-                Text(Instrument.with(id: part.instrument).name + " · " + part.clef.title + " clef")
+                Text(partDetail(part, index: index))
                     .font(Theme.label(13))
                     .foregroundStyle(Theme.textSoft)
             }
@@ -299,6 +354,8 @@ struct PartSettings: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let index: Int
+    /// Whether a new instrument gets the notes rewritten. Unset until the switch is touched.
+    @State private var rewrites: Bool?
 
     var body: some View {
         let compose = app.compose
@@ -315,20 +372,13 @@ struct PartSettings: View {
             get: { compose.score.parts.indices.contains(at) ? compose.score.parts[at].name : "" },
             set: { text in compose.tunePart(at) { $0.name = text } }
         )
+        // In a band score the sound matters; a player on their own usually wants the notes left alone.
+        let keepingSound = rewrites ?? (compose.score.parts.count > 1)
         let instrument = Binding<String>(
             get: { compose.score.parts.indices.contains(at) ? compose.score.parts[at].instrument : "concert" },
-            set: { id in
-                let chosen = Instrument.with(id: id)
-                let before = Instrument.with(id: part.instrument).name
-                compose.changePart(at) { draft in
-                    let generic = draft.name.isEmpty || draft.name == before || draft.name == "Melody" || draft.name.hasPrefix("Part ")
-                    draft.instrument = id
-                    draft.clef = chosen.suggestedClef
-                    draft.sound = chosen.suggestedSound
-                    if generic { draft.name = chosen.name }
-                }
-            }
+            set: { id in compose.changeInstrument(at, to: id, keepingSound: keepingSound) }
         )
+        let rewrite = Binding<Bool>(get: { keepingSound }, set: { rewrites = $0 })
         let clef = Binding<Clef>(
             get: { compose.score.parts.indices.contains(at) ? compose.score.parts[at].clef : .treble },
             set: { value in compose.changePart(at) { $0.clef = value } }
@@ -363,10 +413,12 @@ struct PartSettings: View {
                         Text(option.title).tag(option)
                     }
                 }
+                Toggle("Keep the sound when the instrument changes", isOn: rewrite)
+                    .tint(Theme.look.switchTint)
             } header: {
                 Text("Written for")
             } footer: {
-                Text(soundsText(chosen))
+                Text(soundsText(chosen) + " With the switch on, a new instrument gets the notes rewritten.")
             }
             .listRowBackground(Theme.surface)
 

@@ -601,7 +601,7 @@ struct ScoreEngraver {
     func prepare(part p: Int, measure m: Int) -> [Prep] {
         let part = score.parts[p]
         let clef = part.clef
-        let key = score.key
+        let key = score.writtenKey(of: p)
         let events = part.measures[m].events
         var seen: [Int: Int] = [:]
         var preps: [Prep] = []
@@ -797,10 +797,14 @@ struct ScoreEngraver {
         return (x0, natural, minimum)
     }
 
+    /// Room for the widest signature among the parts, so the time signatures line up.
     func keySignatureWidth() -> Double {
-        let fifths = score.key.fifths
-        if fifths == 0 { return 0 }
-        return Double(abs(fifths)) * (fifths > 0 ? 1.2 : 1.1) + 0.6
+        var widest = 0.0
+        for p in score.parts.indices {
+            let fifths = score.writtenKey(of: p).fifths
+            if fifths != 0 { widest = max(widest, Double(abs(fifths)) * (fifths > 0 ? 1.2 : 1.1) + 0.6) }
+        }
+        return widest
     }
 
     func timeSignatureWidth() -> Double {
@@ -1046,8 +1050,8 @@ struct ScoreEngraver {
         let headX = 0.8 + (nparts > 1 ? 1.4 : 0)
         var clefW = 0.0
         for part in score.parts { clefW = max(clefW, ScoreEngraver.clefWidth(part.clef)) }
-        let fifths = score.key.fifths
         for p in 0..<nparts {
+            let fifths = score.writtenKey(of: p).fifths
             let clef = score.parts[p].clef
             let top = staffTops[p]
             let glyph: UInt16

@@ -720,6 +720,7 @@ public struct Score: Codable, Identifiable, Equatable, Sendable {
     public var id: UUID
     public var title: String
     public var composer: String
+    /// The concert key. A part for a transposing instrument reads `writtenKey(of:)`.
     public var key: ScoreKey
     public var time: ScoreTime
     /// Beats per minute, counting `time.beatTicks`.
@@ -733,7 +734,7 @@ public struct Score: Codable, Identifiable, Equatable, Sendable {
 
     public init(id: UUID = UUID(), title: String = "Untitled", composer: String = "", key: ScoreKey = ScoreKey(),
                 time: ScoreTime = .common, tempo: Double = 100, pickup: Int = 0, parts: [ScorePart] = [],
-                created: Date = Date(), modified: Date = Date(), version: Int = 1) {
+                created: Date = Date(), modified: Date = Date(), version: Int = Score.currentVersion) {
         self.id = id
         self.title = title
         self.composer = composer
@@ -748,6 +749,8 @@ public struct Score: Codable, Identifiable, Equatable, Sendable {
     }
 
     public static let tempoRange: ClosedRange<Double> = 30...240
+    /// Since version 2 the key is the concert key.
+    public static let currentVersion = 2
 
     /// A new score with one part and `measures` empty measures.
     public static func blank(title: String = "Untitled", key: ScoreKey = ScoreKey(), time: ScoreTime = .common, tempo: Double = 100,

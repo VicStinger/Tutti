@@ -96,7 +96,7 @@ extension Score {
                 let loud = max(1, min(127, Int(velocity.rounded())))
                 for pitch in event.pitches {
                     let midi = pitch.midi - part.transposition
-                    if event.marks.contains(.trill), let shake = trillSteps(for: pitch, total: total) {
+                    if event.marks.contains(.trill), let shake = trillSteps(for: pitch, total: total, in: writtenKey(of: p)) {
                         for step in shake {
                             out.append(SoundingNote(part: p, start: item.start + step.offset, ticks: step.ticks,
                                                     midi: step.upper ? midi + step.interval : midi, velocity: loud,
@@ -117,9 +117,10 @@ extension Score {
         return out
     }
 
-    /// A trill shakes the written note with the next note up in the key, in 32nd notes, and ends on the written one.
+    /// A trill shakes the written note with the next note up in the part's key, in 32nd notes, and ends on the written one.
     /// Notes too short for that are played as they are.
-    private func trillSteps(for pitch: NotePitch, total: Int) -> [(offset: Int, ticks: Int, upper: Bool, interval: Int)]? {
+    private func trillSteps(for pitch: NotePitch, total: Int,
+                            in key: ScoreKey) -> [(offset: Int, ticks: Int, upper: Bool, interval: Int)]? {
         let size = total >= 480 ? 60 : max(30, total / 4)
         var count = total / size
         if count < 3 { return nil }
