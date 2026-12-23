@@ -43,6 +43,9 @@ struct RootView: View {
         .fullScreenCover(isPresented: $app.showingWidgetGallery) {
             WidgetGallery()
         }
+        .fullScreenCover(isPresented: Binding(get: { app.demoPDF != nil }, set: { if !$0 { app.demoPDF = nil } })) {
+            PrintPreview(data: app.demoPDF ?? Data())
+        }
         #endif
         .tint(look.accent)
         .preferredColorScheme(look.scheme)

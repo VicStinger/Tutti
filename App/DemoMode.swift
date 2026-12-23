@@ -35,7 +35,7 @@ enum DemoFlags {
 
 extension AppModel {
     /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|pickerlate|pickericons|speed|
-    /// speedsheet|credits|widgets|composeshelf|composetype|composestaff|composeedit|composeplay|composetriplet|composemarks|composedynamics|composespans|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
+    /// speedsheet|credits|widgets|composeshelf|composetype|composestaff|composeedit|composeplay|composetriplet|composemarks|composedynamics|composespans|composeshare|composepdf|composepdfpart|composepdflong|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
     /// `-demo watch` opens the app and then follows commands written to Documents/demo.txt, one line each,
     /// as `NUMBER SCREEN THEME [COLORS]`, so a single launch can be photographed on many screens,
     /// and `-demo live` runs the real audio code and reports to the system log.
@@ -67,6 +67,8 @@ extension AppModel {
             editingSpeedBuilder = false
             showingWidgetGallery = false
             demoShowsCredits = false
+            demoShowsShare = false
+            demoPDF = nil
             DemoFlags.pickerAnchor = nil
             DemoFlags.shownIcon = nil
             metronome.stop()
@@ -187,6 +189,29 @@ extension AppModel {
         case "composeplay":
             tab = .compose
             compose.demoPlaying(template: "ode", atTick: 1920 * 2 + 700)
+        case "composeshare":
+            tab = .compose
+            compose.demo(template: "band", mode: .type)
+            after(1.8) { self.demoShowsShare = true }
+        case "composepdf", "composepdfpart", "composepdflong":
+            // The pages themselves: the full band score, the alto sax's part, and a tune long enough to turn over.
+            tab = .compose
+            var score = ScoreSamples.bandWarmUp()
+            if demo == "composepdflong", let ode = ScoreSamples.templates.first(where: { $0.id == "ode" })?.make() {
+                score = ode
+                for p in score.parts.indices {
+                    score.parts[p].measures = Array([[ScoreMeasure]](repeating: score.parts[p].measures, count: 8).joined())
+                }
+                score.normalizeSpans()
+            }
+            let part: Int? = demo == "composepdfpart" ? 2 : nil
+            let music = score
+            // A cover asked for while the one before is going away is dropped.
+            after(1.4) {
+                Task { @MainActor in
+                    self.demoPDF = ScorePrint.pdf(for: music, part: part, paper: CGSize(width: 612, height: 792))
+                }
+            }
         case "icontest":
             runIconSmokeTest()
         case "linkmetronome":
@@ -230,7 +255,8 @@ extension AppModel {
             self.showDemo(words[1], theme: words[2], colours: colours, reset: true)
             // Sheets open after a second or two and the picker scrolls a moment later, so this waits for them.
             let serial = words[0]
-            let wait: Double = words[1] == "widgets" ? 3.6 : (words[1].hasPrefix("picker") ? 4.0 : 2.8)
+            let slow = words[1].hasPrefix("picker") || words[1] == "composeshare"
+            let wait: Double = words[1] == "widgets" || words[1].hasPrefix("composepdf") ? 3.6 : (slow ? 4.0 : 2.8)
             self.after(wait) { DemoFlags.acknowledge(serial, in: folder) }
         }
     }

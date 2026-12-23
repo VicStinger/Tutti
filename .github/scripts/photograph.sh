@@ -54,7 +54,8 @@ show() {
   if [ "$waited" -ge 150 ]; then stuck=$((stuck + 1)); else stuck=0; fi
   sleep 2
   if xcrun simctl io "$UDID" screenshot "shots/$name.png"; then
-    sips --resampleWidth 590 "shots/$name.png" > /dev/null
+    # Printed pages are kept at full size, so that their small print can be read.
+    case $name in *pdf*) ;; *) sips --resampleWidth 590 "shots/$name.png" > /dev/null ;; esac
   else
     echo "the screenshot of $name failed" | tee -a "$log"
   fi
@@ -104,6 +105,11 @@ show hall-compose-triplet composetriplet hall
 show hall-compose-marks composemarks hall
 show hall-compose-dynamics composedynamics hall
 show hall-compose-spans composespans hall
+# Printing: the share sheet, then the pages themselves.
+show hall-compose-share composeshare hall
+show compose-pdf-score composepdf hall
+show compose-pdf-part composepdfpart hall
+show compose-pdf-long composepdflong hall
 # The page in every theme.
 for theme in sheet stadium chalk pit school $seasonal; do
   show "$theme-compose" composetype "$theme"

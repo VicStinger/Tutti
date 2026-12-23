@@ -35,6 +35,8 @@ final class AppModel {
     /// Only set by the screenshot demos in debug builds.
     var showingWidgetGallery = false
     var demoShowsCredits = false
+    var demoShowsShare = false
+    var demoPDF: Data?
 
     let settings: AppSettings
     let audio: AudioController

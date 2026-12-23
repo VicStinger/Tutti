@@ -89,10 +89,49 @@ struct ShareSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var midi: URL?
     @State private var file: URL?
+    /// The PDFs made so far, by part; the full score is -1.
+    @State private var printed: [Int: URL] = [:]
+
+    /// One PDF on offer: everyone's music, or one player's.
+    private struct Printable: Identifiable {
+        let id: Int
+        let title: String
+    }
+
+    private var printables: [Printable] {
+        let score = app.compose.score
+        guard score.parts.count > 1 else { return [Printable(id: -1, title: "Print or send as a PDF")] }
+        return [Printable(id: -1, title: "Full score")] + score.parts.indices.map {
+            Printable(id: $0, title: ScorePrint.partName(score.parts[$0], number: $0) + " part")
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    ForEach(printables) { item in
+                        if let url = printed[item.id] {
+                            ShareLink(item: url) {
+                                Label(item.title, systemImage: "printer")
+                            }
+                        } else {
+                            HStack(spacing: 16) {
+                                ProgressView()
+                                Text(item.title)
+                                    .foregroundStyle(Theme.textSoft)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Sheet music")
+                } footer: {
+                    Text(app.compose.score.parts.count > 1
+                         ? "A PDF to print or send. Each player's part is written in their own key."
+                         : "A PDF to print, AirDrop or send to your section.")
+                }
+                .listRowBackground(Theme.surface)
+
                 Section {
                     if let midi {
                         ShareLink(item: midi) {
@@ -118,6 +157,16 @@ struct ShareSheet: View {
             .onAppear {
                 midi = app.compose.midiFile()
                 file = app.compose.scoreFile()
+            }
+            .task { @MainActor in
+                // Drawing the pages waits for the sheet to arrive, so that it slides up smoothly.
+                try? await Task.sleep(for: .milliseconds(450))
+                let score = app.compose.score
+                for item in printables {
+                    guard !Task.isCancelled else { return }
+                    printed[item.id] = ScorePrint.file(for: score, part: item.id < 0 ? nil : item.id)
+                    await Task.yield()
+                }
             }
         }
         .tint(Theme.accent)

@@ -94,6 +94,16 @@ public enum ScoreMIDI {
 
 /// Saving and opening scores as JSON.
 public enum ScoreFile {
+    /// A title as a file can be called on any computer: flats and sharps spelled out, other symbols left out.
+    public static func safeName(_ title: String) -> String {
+        let spelled = title.replacingOccurrences(of: "♭", with: "b").replacingOccurrences(of: "♯", with: " sharp")
+        let kept = spelled.filter { $0.isLetter || $0.isNumber || " ._-".contains($0) }
+        let words = kept.split(separator: " ").joined(separator: " ")
+        // A leading full stop would hide the file.
+        let name = words.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        return name.isEmpty ? "Score" : name
+    }
+
     public static func encode(_ score: Score) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

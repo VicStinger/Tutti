@@ -187,4 +187,13 @@ final class ScoreArrangingTests: XCTestCase {
         let classes = (0..<4).map { sounding(band, part: $0).map { $0 % 12 } }
         XCTAssertEqual(Set(classes).count, 1)
     }
+
+    // MARK: Files
+
+    func testFileNamesSpellOutFlatsAndSharps() {
+        XCTAssertEqual(ScoreFile.safeName("Concert B♭ scale"), "Concert Bb scale")
+        XCTAssertEqual(ScoreFile.safeName("F♯ minor / Étude: No. 2"), "F sharp minor Étude No. 2")
+        XCTAssertEqual(ScoreFile.safeName("Frère Jacques"), "Frère Jacques")
+        XCTAssertEqual(ScoreFile.safeName(" ..?? "), "Score")
+    }
 }

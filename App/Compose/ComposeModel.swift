@@ -1233,15 +1233,7 @@ final class ComposeModel {
     // MARK: - Files
 
     private func fileName(_ extensionName: String) -> String {
-        var name = ""
-        for character in score.title {
-            if character.isLetter || character.isNumber || character == " " || character == "." || character == "_" || character == "-" {
-                name.append(character)
-            }
-        }
-        name = name.trimmingCharacters(in: .whitespaces)
-        if name.isEmpty { name = "Score" }
-        return name + "." + extensionName
+        ScoreFile.safeName(score.title) + "." + extensionName
     }
 
     /// A MIDI file of the score in the temporary folder, to hand to the share sheet.

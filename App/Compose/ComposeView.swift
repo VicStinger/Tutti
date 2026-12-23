@@ -50,8 +50,13 @@ struct ComposeEditor: View {
         .sheet(isPresented: $showingShare) {
             ShareSheet()
                 .environment(app)
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
         }
+        #if DEBUG
+        .onChange(of: app.demoShowsShare, initial: true) { _, show in
+            if show { showingShare = true }
+        }
+        #endif
     }
 
     // MARK: The keys
