@@ -36,6 +36,9 @@ struct RootView: View {
         .sheet(isPresented: $app.editingSpeedBuilder) {
             SpeedBuilderSheet().environment(app)
         }
+        .sheet(isPresented: $app.showingPitchReport) {
+            PitchReportSheet().environment(app)
+        }
         .sheet(isPresented: $app.choosingTheme) {
             ThemeSheet()
         }

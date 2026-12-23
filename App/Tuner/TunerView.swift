@@ -44,6 +44,16 @@ struct TunerView: View {
                 .frame(width: side * 0.44, height: side * 0.44)
         }
         .frame(width: side, height: side)
+        // In the corner the disc leaves free.
+        .overlay(alignment: .topTrailing) {
+            Button {
+                app.showingPitchReport = true
+            } label: {
+                Image(systemName: "chart.bar.xaxis")
+            }
+            .buttonStyle(PillStyle(narrow: true))
+            .accessibilityLabel("Pitch report")
+        }
     }
 
     @ViewBuilder

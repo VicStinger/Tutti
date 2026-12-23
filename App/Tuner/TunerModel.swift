@@ -58,6 +58,15 @@ final class TunerModel {
     private(set) var shown: TunerReading?
     private(set) var inTune = false
     private(set) var trace: [TracePoint] = []
+    /// Cents note by note for each instrument, for the pitch report.
+    private(set) var tendencies: [String: TendencyLog] = [:]
+
+    /// Set by the app: true while it is sounding pitches of its own, which the microphone would take for the player's.
+    @ObservationIgnored var drownedOut: () -> Bool = { false }
+    @ObservationIgnored private var steady = SteadyNote()
+    @ObservationIgnored private var unsaved = false
+    @ObservationIgnored private let store: UserDefaults
+    private static let storeKey = "pitchTendencies"
 
     @ObservationIgnored private let audio: AudioController
     @ObservationIgnored private let settings: AppSettings
@@ -68,9 +77,36 @@ final class TunerModel {
     @ObservationIgnored private var demoTimer: Timer?
     @ObservationIgnored private var demoStep = 0
 
-    init(audio: AudioController, settings: AppSettings) {
+    init(audio: AudioController, settings: AppSettings, store: UserDefaults = .standard) {
         self.audio = audio
         self.settings = settings
+        self.store = store
+        if let data = store.data(forKey: Self.storeKey),
+           let saved = try? JSONDecoder().decode([String: TendencyLog].self, from: data) {
+            tendencies = saved
+        }
+    }
+
+    /// The report for the instrument in use.
+    var report: TendencyLog { tendencies[settings.instrumentID] ?? TendencyLog() }
+
+    func clearReport() {
+        tendencies[settings.instrumentID] = nil
+        unsaved = true
+        saveReport()
+    }
+
+    private func saveReport() {
+        guard unsaved, let data = try? JSONEncoder().encode(tendencies) else { return }
+        store.set(data, forKey: Self.storeKey)
+        unsaved = false
+    }
+
+    private func record(_ reading: TunerReading?, at time: Date) {
+        let seconds = steady.hear(reading?.midi, at: time.timeIntervalSinceReferenceDate)
+        guard seconds > 0, let reading, !drownedOut() else { return }
+        tendencies[settings.instrumentID, default: TendencyLog()].add(midi: reading.midi, cents: reading.cents, seconds: seconds)
+        unsaved = true
     }
 
     func start() {
@@ -108,6 +144,7 @@ final class TunerModel {
         shown = nil
         inTune = false
         trace = []
+        saveReport()
     }
 
     func calibrationChanged() {
@@ -141,6 +178,8 @@ final class TunerModel {
     }
 
     private func apply(_ reading: TunerReading?, at time: Date) {
+        // Scripted notes for screenshots stay out of the report.
+        if demoTimer == nil { record(reading, at: time) }
         if live != reading { live = reading }
         if let reading {
             if shown?.midi != reading.midi { inTune = false }
@@ -161,6 +200,18 @@ final class TunerModel {
     }
 
     #if DEBUG
+    /// A made-up practice session, for the screenshot of the report.
+    func showDemoReport() {
+        var log = TendencyLog()
+        // Concert pitches, low and a little flat climbing to high and sharp, as saxophones tend to.
+        let played = [(50, -14.0), (53, -9), (55, -4), (57, 1), (58, 3), (60, -2), (62, 6), (63, 2),
+                      (65, 9), (67, 13), (69, 8), (70, 17), (72, 22)]
+        for (midi, cents) in played {
+            log.add(midi: midi, cents: cents, seconds: 4)
+        }
+        tendencies[settings.instrumentID] = log
+    }
+
     /// Plays a scripted note into the display, for screenshots.
     func showDemo(midi: Int, cents: Double) {
         demoTimer?.invalidate()

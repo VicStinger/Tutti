@@ -35,7 +35,7 @@ enum DemoFlags {
 
 extension AppModel {
     /// Debug builds only: `-demo intune|flat|drone|metronome|mixed|picker|pickerholidays|pickerseasons|pickerlate|pickericons|speed|
-    /// speedsheet|credits|widgets|composeshelf|composetype|composestaff|composeedit|composeplay|composetriplet|composemarks|composedynamics|composespans|composeshare|composepdf|composepdfpart|composepdflong|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
+    /// speedsheet|credits|widgets|composeshelf|composetype|composestaff|composeedit|composeplay|composetriplet|composemarks|composedynamics|composespans|composeshare|composepdf|composepdfpart|composepdflong|tunerreport|tunerreportempty|linkmetronome|linkdrone` opens a scripted screen so CI can take screenshots without a microphone,
     /// `-demo watch` opens the app and then follows commands written to Documents/demo.txt, one line each,
     /// as `NUMBER SCREEN THEME [COLORS]`, so a single launch can be photographed on many screens,
     /// and `-demo live` runs the real audio code and reports to the system log.
@@ -69,6 +69,7 @@ extension AppModel {
             demoShowsCredits = false
             demoShowsShare = false
             demoPDF = nil
+            showingPitchReport = false
             DemoFlags.pickerAnchor = nil
             DemoFlags.shownIcon = nil
             metronome.stop()
@@ -105,6 +106,16 @@ extension AppModel {
             settings.instrumentID = "alto-sax"
             tab = .tuner
             tuner.showDemo(midi: 63, cents: -17)
+        case "tunerreport", "tunerreportempty":
+            settings.instrumentID = "alto-sax"
+            tab = .tuner
+            tuner.showDemo(midi: 61, cents: 4)
+            if demo == "tunerreport" {
+                tuner.showDemoReport()
+            } else {
+                tuner.clearReport()
+            }
+            after(1.4) { self.showingPitchReport = true }
         case "drone":
             tab = .drone
             settings.droneChord = .major
@@ -255,7 +266,7 @@ extension AppModel {
             self.showDemo(words[1], theme: words[2], colours: colours, reset: true)
             // Sheets open after a second or two and the picker scrolls a moment later, so this waits for them.
             let serial = words[0]
-            let slow = words[1].hasPrefix("picker") || words[1] == "composeshare"
+            let slow = words[1].hasPrefix("picker") || words[1] == "composeshare" || words[1].hasPrefix("tunerreport")
             let wait: Double = words[1] == "widgets" || words[1].hasPrefix("composepdf") ? 3.6 : (slow ? 4.0 : 2.8)
             self.after(wait) { DemoFlags.acknowledge(serial, in: folder) }
         }

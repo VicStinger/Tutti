@@ -37,6 +37,7 @@ final class AppModel {
     var demoShowsCredits = false
     var demoShowsShare = false
     var demoPDF: Data?
+    var showingPitchReport = false
 
     let settings: AppSettings
     let audio: AudioController
@@ -54,6 +55,9 @@ final class AppModel {
         drone = DroneModel(audio: audio, settings: settings)
         metronome = MetronomeModel(audio: audio, settings: settings)
         compose = ComposeModel(audio: audio, settings: settings)
+        tuner.drownedOut = { [weak self] in
+            self?.drone.isPlaying == true || self?.compose.isPlaying == true
+        }
 
         audio.onInterruptionBegan = { [weak self] in
             self?.metronome.stop()
@@ -101,6 +105,7 @@ final class AppModel {
         choosingInstrument = false
         showingSettings = false
         editingSpeedBuilder = false
+        showingPitchReport = false
         switch link {
         case .tuner:
             tab = .tuner

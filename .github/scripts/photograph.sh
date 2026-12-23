@@ -110,6 +110,11 @@ show hall-compose-share composeshare hall
 show compose-pdf-score composepdf hall
 show compose-pdf-part composepdfpart hall
 show compose-pdf-long composepdflong hall
+# The pitch report, filled in and before anything has been played.
+for theme in hall sheet stadium chalk pit christmas halloween; do
+  show "$theme-report" tunerreport "$theme"
+done
+show hall-report-empty tunerreportempty hall
 # The page in every theme.
 for theme in sheet stadium chalk pit school $seasonal; do
   show "$theme-compose" composetype "$theme"
