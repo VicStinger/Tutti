@@ -56,7 +56,7 @@ struct TempoRuler: View {
             let x = middle + (marking.from - bpm) * Self.spacing
             let labelWidth = Double(marking.name.count) * 6.5
             guard x > -labelWidth, x < Double(size.width), x > occupied + 8 else { continue }
-            context.draw(Text(marking.name).italic().font(Theme.display(12)).foregroundColor(Theme.accent),
+            context.draw(Text(marking.name).font(Theme.display(12, italic: true)).foregroundColor(Theme.accent),
                          at: CGPoint(x: x, y: Double(size.height) - 8), anchor: .leading)
             occupied = x + labelWidth
         }

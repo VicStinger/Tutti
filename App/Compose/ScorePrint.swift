@@ -161,14 +161,14 @@ private struct PrintedPage: View {
         return VStack(spacing: 6) {
             ZStack(alignment: .topLeading) {
                 Text(score.title.isEmpty ? "Untitled" : score.title)
-                    .font(.system(size: 22, weight: .semibold, design: .serif))
+                    .font(Typeface.serif(22, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(.horizontal, plan.label == nil ? 0 : 96)
                     .frame(maxWidth: .infinity)
                 if let label = plan.label {
                     Text(label)
-                        .font(.system(size: 12, weight: .semibold, design: .serif))
+                        .font(Typeface.serif(12, weight: .semibold))
                         .lineLimit(2)
                         .frame(width: 92, alignment: .leading)
                 }
@@ -176,10 +176,10 @@ private struct PrintedPage: View {
             Spacer(minLength: 0)
             HStack(alignment: .bottom) {
                 TempoMark(time: score.time, tempo: score.tempo, sp: 4.4,
-                          font: .system(size: 12, weight: .semibold, design: .serif))
+                          font: Typeface.serif(12, weight: .semibold))
                 Spacer()
                 Text(score.composer)
-                    .font(.system(size: 11, design: .serif))
+                    .font(Typeface.serif(11))
                     .lineLimit(1)
             }
             .padding(.bottom, 10)
@@ -193,7 +193,7 @@ private struct PrintedPage: View {
             Spacer()
             Text("\(number + 1)")
         }
-        .font(.system(size: 9, design: .serif).italic())
+        .font(Typeface.serif(9, italic: true))
     }
 
     private func drawMusic(_ context: GraphicsContext) {
@@ -207,7 +207,7 @@ private struct PrintedPage: View {
             for (index, part) in plan.score.parts.enumerated() where row.system.staffTops.indices.contains(index) {
                 let name = context.resolve(
                     Text(ScorePrint.partName(part, number: index))
-                        .font(.system(size: 8.5, design: .serif).italic())
+                        .font(Typeface.serif(8.5, italic: true))
                         .foregroundColor(.black))
                 let size = name.measure(in: CGSize(width: plan.indent - 12, height: 40))
                 let middle = row.top + CGFloat(row.system.staffTops[index] + 2) * sp

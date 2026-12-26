@@ -50,8 +50,7 @@ struct MetronomeView: View {
     private var tempo: some View {
         VStack(spacing: 0) {
             Text(app.metronome.failure ?? Tempo.marking(for: app.metronome.tempo))
-                .italic()
-                .font(Theme.display(20))
+                .font(Theme.display(20, italic: true))
                 .foregroundStyle(Theme.accent)
             HStack(spacing: 0) {
                 stepButton("minus", by: -1, label: "Slower")

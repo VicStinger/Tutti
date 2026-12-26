@@ -91,8 +91,7 @@ struct TunerView: View {
                         .font(.system(size: side * 0.11, weight: .light))
                         .foregroundStyle(Theme.accent)
                     Text("Play a long tone")
-                        .italic()
-                        .font(Theme.display(side * 0.048))
+                        .font(Theme.display(side * 0.048, italic: true))
                         .foregroundStyle(Theme.textSoft)
                 }
             }

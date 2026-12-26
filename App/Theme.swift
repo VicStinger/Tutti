@@ -14,8 +14,8 @@ enum Theme {
     static var flat: Color { look.flat }
     static var sharp: Color { look.sharp }
 
-    static func display(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        look.display(size, weight: weight)
+    static func display(_ size: CGFloat, weight: Font.Weight = .regular, italic: Bool = false) -> Font {
+        look.display(size, weight: weight, italic: italic)
     }
 
     static func label(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
@@ -126,8 +126,8 @@ struct Look {
     static let fontNames = Typeface.names
 
     /// Titles, note names and numbers: whatever would be engraved on a part.
-    func display(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        Typeface.display(id, size, weight: weight)
+    func display(_ size: CGFloat, weight: Font.Weight = .regular, italic: Bool = false) -> Font {
+        Typeface.display(id, size, weight: weight, italic: italic)
     }
 
     /// Buttons, labels and explanations.

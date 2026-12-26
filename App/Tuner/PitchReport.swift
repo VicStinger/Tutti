@@ -157,7 +157,7 @@ private struct TendencyRow: View {
                 .frame(width: Self.nameWidth, alignment: .leading)
             bar(colour)
                 .frame(height: 16)
-            Text(rounded > 0 ? "+\(rounded)" : (rounded < 0 ? "−\(-rounded)" : "0"))
+            Text(rounded > 0 ? "+\(rounded)" : (rounded < 0 ? "–\(-rounded)" : "0"))
                 .font(Theme.label(16, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(colour)
