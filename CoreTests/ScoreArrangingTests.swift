@@ -195,5 +195,7 @@ final class ScoreArrangingTests: XCTestCase {
         XCTAssertEqual(ScoreFile.safeName("F♯ minor / Étude: No. 2"), "F sharp minor Étude No. 2")
         XCTAssertEqual(ScoreFile.safeName("Frère Jacques"), "Frère Jacques")
         XCTAssertEqual(ScoreFile.safeName(" ..?? "), "Score")
+        XCTAssertEqual(ScoreFile.safeName(String(repeating: "a", count: 300)).count, 100)
+        XCTAssertLessThanOrEqual(ScoreFile.safeName(String(repeating: "é", count: 300)).utf8.count, 100)
     }
 }

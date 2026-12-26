@@ -115,7 +115,8 @@ extension AppModel {
             } else {
                 tuner.clearReport()
             }
-            after(1.4) { self.showingPitchReport = true }
+            // Long enough for a report that was already up to go away first.
+            after(2.2) { self.showingPitchReport = true }
         case "drone":
             tab = .drone
             settings.droneChord = .major

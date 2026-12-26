@@ -116,7 +116,7 @@ struct SettingsSheet: View {
                     .listRowBackground(Theme.surface)
 
                     Section {
-                        Text("Pitch is worked out on your device. Nothing is recorded or sent anywhere.")
+                        Text("Pitch is worked out on your device. No sound is recorded or sent anywhere.")
                         Text("Music symbols are set in Bravura by Steinberg, under the SIL Open Font License.")
                     }
                     .font(Theme.label(13))

@@ -111,16 +111,16 @@ enum ScorePrint {
     /// Writes the PDF to the temporary folder, for the share sheet.
     static func file(for score: Score, part: Int?) -> URL? {
         guard let data = pdf(for: score, part: part, paper: paper) else { return nil }
-        var name = score.title.isEmpty ? "Score" : score.title
+        var name = ScoreFile.safeName(score.title)
         if let part, score.parts.indices.contains(part) {
             let own = partName(score.parts[part], number: part)
-            name += " - " + own
+            name += " - " + ScoreFile.safeName(own)
             // Two parts with one name must not share a file.
             if score.parts.enumerated().contains(where: { $0.offset != part && partName($0.element, number: $0.offset) == own }) {
                 name += " \(part + 1)"
             }
         }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(ScoreFile.safeName(name) + ".pdf")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name + ".pdf")
         do {
             try data.write(to: url, options: [.atomic])
         } catch {

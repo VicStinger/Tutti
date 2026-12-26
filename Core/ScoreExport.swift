@@ -98,7 +98,9 @@ public enum ScoreFile {
     public static func safeName(_ title: String) -> String {
         let spelled = title.replacingOccurrences(of: "♭", with: "b").replacingOccurrences(of: "♯", with: " sharp")
         let kept = spelled.filter { $0.isLetter || $0.isNumber || " ._-".contains($0) }
-        let words = kept.split(separator: " ").joined(separator: " ")
+        var words = kept.split(separator: " ").joined(separator: " ")
+        // File names have a limit, and a part's name may be added to this one.
+        while words.utf8.count > 100 { words.removeLast() }
         // A leading full stop would hide the file.
         let name = words.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         return name.isEmpty ? "Score" : name
